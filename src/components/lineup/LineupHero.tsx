@@ -1,34 +1,56 @@
 "use client";
 
+import Image from "next/image";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { EVENT } from "@/lib/event";
 
 type Artist = {
   name: string;
   role: string;
+  /** One line under the name on the front of the card. */
+  blurb: string;
+  /** Longer text on the back of the card. */
   bio: string;
-  /** Backgrounds of the three photo placeholders on the back of the card. */
-  photos: [string, string, string];
+  /** Role pill colours on the front of the card. */
+  pill: { background: string; color: string };
+  /** Photo in public/, shown across the top of the card and on its back; null shows a placeholder. */
+  photo: string | null;
+  photoAlt: string;
+  /** CSS object-position that keeps the face in frame when the photo is cropped. */
+  photoPosition: string;
 };
 
 const ARTISTS: Artist[] = [
   {
     name: "Immanuel Henry",
     role: "WORSHIP LEADER",
+    blurb: "[One line about Immanuel Henry — e.g. what his worship is known for]",
     bio: "[Short bio — where he leads worship, songs people know him for, what to expect on the night.]",
-    photos: ["linear-gradient(160deg, #FF7A2E, #B8320F 60%, #0B1020)", "#F9A90B", "linear-gradient(160deg, #0A5470, #0B1020)"],
+    pill: { background: "#F9A90B", color: "#0B1020" },
+    photo: "/lineup/immanuel.webp",
+    photoAlt: "Immanuel Henry singing into a microphone",
+    photoPosition: "50% 35%",
+  },
+  {
+    name: "Cherry George Cherian",
+    role: "PERFORMER",
+    blurb: "[One line about Cherry George Cherian — e.g. what his music is known for]",
+    bio: "[Short bio — who he is, songs people know him for, what to expect on the night.]",
+    pill: { background: "#FF7A2E", color: "#0B1020" },
+    photo: "/lineup/cherry.webp",
+    photoAlt: "Cherry George Cherian singing on stage with an acoustic guitar",
+    photoPosition: "50% 30%",
   },
   {
     name: "Unarv Band",
     role: "LIVE BAND",
+    blurb: "[One line about Unarv Band — e.g. their sound and story]",
     bio: "[Short bio — who is in the band, their sound, and how they lead the room in worship.]",
-    photos: ["linear-gradient(160deg, #1A8AA8, #0A5470 60%, #0B1020)", "#FDFBF4", "linear-gradient(160deg, #FF4520, #7A1E10)"],
+    pill: { background: "#FDFBF4", color: "#0B1020" },
+    photo: "/lineup/unarv-band.webp",
+    photoAlt: "Unarv Band members performing on stage under blue lights",
+    photoPosition: "50% 40%",
   },
-];
-
-const BLURBS = [
-  "[One line about Immanuel Henry — e.g. what his worship is known for]",
-  "[One line about Unarv Band — e.g. their sound and story]",
 ];
 
 const EASE = "cubic-bezier(.2,.7,.2,1)";
@@ -82,88 +104,32 @@ const textBox: CSSProperties = {
 const nameStyle: CSSProperties = { margin: 0, fontWeight: 600, fontSize: "clamp(28px, 3vw, 36px)", lineHeight: 1.05 };
 const pill: CSSProperties = { fontSize: 11, fontWeight: 600, letterSpacing: 1.5, padding: "5px 11px", borderRadius: 8 };
 const art: CSSProperties = { position: "absolute", left: 0, top: 0, width: "100%", height: "61%" };
-const spin: CSSProperties = { transformBox: "fill-box", transformOrigin: "center" };
 
-function ImmanuelArt() {
+/** Stand-in for a performer whose photo has not arrived yet. */
+function PhotoPlaceholder({ name }: { name: string }) {
   return (
-    <svg viewBox="0 0 400 340" style={art}>
-      <defs>
-        <radialGradient id="ihHalo" cx="50%" cy="50%" r="50%">
-          <stop offset="0" stopColor="#FF7A2E" stopOpacity="0.9" />
-          <stop offset="0.55" stopColor="#FF4520" stopOpacity="0.35" />
-          <stop offset="1" stopColor="#FF4520" stopOpacity="0" />
-        </radialGradient>
-        <linearGradient id="ihBeam" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#FFE3A8" stopOpacity="0.55" />
-          <stop offset="1" stopColor="#FFE3A8" stopOpacity="0" />
-        </linearGradient>
-      </defs>
-      <circle className="ln-halo" cx="200" cy="190" r="135" fill="url(#ihHalo)" />
-      <polygon points="180,0 220,0 280,260 120,260" fill="url(#ihBeam)" opacity="0.6" />
-      <g className="ln-bob">
-        <path d="M128 340 C130 262 158 222 200 222 C242 222 270 262 272 340 Z" fill="#F9A90B" transform="translate(5,-4)" />
-        <circle cx="205" cy="172" r="38" fill="#F9A90B" />
-        <path d="M126 340 C128 262 156 220 200 220 C244 220 272 262 274 340 Z" fill="#0B1020" />
-        <circle cx="200" cy="176" r="38" fill="#0B1020" />
-        <path d="M248 248 L284 150" stroke="#F9A90B" strokeWidth="22" strokeLinecap="round" transform="translate(4,-3)" />
-        <path d="M248 248 L284 150" stroke="#0B1020" strokeWidth="22" strokeLinecap="round" />
-        <rect x="276" y="118" width="22" height="36" rx="10" fill="#FDFBF4" transform="rotate(20 287 136)" />
-      </g>
-      <g className="ln-float" style={spin}><circle cx="70" cy="250" r="14" fill="#F9A90B" /></g>
-      <g className="ln-float ln-float2" fill="#FF4520" style={spin}>
-        <ellipse cx="335" cy="230" rx="13" ry="9" transform="rotate(-20 335 230)" />
-        <rect x="342" y="178" width="5" height="52" rx="2" />
-        <path d="M346 178 C362 188 366 202 357 214 C361 200 356 194 346 191 Z" />
-      </g>
-      <g fill="#FDFBF4">
-        <path className="ln-spark" d="M60 80 C61 88 62 89 70 90 C62 91 61 92 60 100 C59 92 58 91 50 90 C58 89 59 88 60 80Z" />
-        <path className="ln-spark ln-s2" d="M330 70 C331 76 332 77 338 78 C332 79 331 80 330 86 C329 80 328 79 322 78 C328 77 329 76 330 70Z" />
-        <path className="ln-spark ln-s3" d="M350 290 C351 298 352 299 360 300 C352 301 351 302 350 310 C349 302 348 301 340 300 C348 299 349 298 350 290Z" />
-        <path className="ln-spark ln-s4" d="M95 170 C96 175 97 176 102 177 C97 178 96 179 95 184 C94 179 93 178 88 177 C93 176 94 175 95 170Z" />
-      </g>
-    </svg>
+    <div role="img" aria-label={`Photo of ${name} coming soon`} style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 8, background: "radial-gradient(circle at 50% 45%, #1A8AA8 0%, #0A5470 45%, #10243F 100%)", color: "rgba(253, 251, 244, 0.75)", fontSize: 13, fontWeight: 600 }}>
+      <svg aria-hidden="true" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+        <rect x="3" y="6" width="18" height="14" rx="3" /><circle cx="12" cy="13" r="3.5" /><path d="M8 6l1.5-2h5L16 6" />
+      </svg>
+      Photo coming soon
+    </div>
   );
 }
 
-function UnarvArt() {
+/** The photo itself (or its placeholder), filling whatever box it is put in. */
+function Photo({ artist, sizes }: { artist: Artist; sizes: string }) {
+  if (!artist.photo) return <PhotoPlaceholder name={artist.name} />;
+  return <Image src={artist.photo} alt={artist.photoAlt} fill sizes={sizes} style={{ objectFit: "cover", objectPosition: artist.photoPosition }} />;
+}
+
+/** The performer's photo across the top of the card, fading into the card colour behind the name. */
+function ArtistPhoto({ artist }: { artist: Artist }) {
   return (
-    <svg viewBox="0 0 400 340" style={art}>
-      <defs>
-        <radialGradient id="ubHalo" cx="50%" cy="50%" r="50%">
-          <stop offset="0" stopColor="#1A8AA8" stopOpacity="0.95" />
-          <stop offset="0.55" stopColor="#0A5470" stopOpacity="0.4" />
-          <stop offset="1" stopColor="#0A5470" stopOpacity="0" />
-        </radialGradient>
-      </defs>
-      <circle className="ln-halo" cx="200" cy="200" r="150" fill="url(#ubHalo)" />
-      <g className="ln-bob">
-        <circle cx="112" cy="196" r="26" fill="#0B1020" />
-        <path d="M64 340 C66 276 86 236 112 236 C138 236 158 276 160 340 Z" fill="#0B1020" />
-        <ellipse cx="96" cy="292" rx="26" ry="20" fill="#F9A90B" transform="rotate(-30 96 292)" />
-        <path d="M110 282 L170 236" stroke="#F9A90B" strokeWidth="7" strokeLinecap="round" />
-        <circle cx="288" cy="196" r="26" fill="#0B1020" />
-        <path d="M240 340 C242 276 262 236 288 236 C314 236 334 276 336 340 Z" fill="#0B1020" />
-        <rect x="244" y="270" width="92" height="22" rx="6" fill="#FDFBF4" transform="rotate(-12 290 281)" />
-        <path d="M256 276 v10 M270 273 v10 M284 270 v10 M298 267 v10 M312 264 v10" stroke="#0B1020" strokeWidth="4" strokeLinecap="round" transform="rotate(-12 290 281)" />
-        <circle cx="200" cy="176" r="30" fill="#0B1020" />
-        <path d="M148 340 C150 266 172 220 200 220 C228 220 250 266 252 340 Z" fill="#0B1020" />
-        <ellipse cx="200" cy="312" rx="46" ry="16" fill="#FF4520" />
-        <rect x="154" y="312" width="92" height="28" fill="#FF4520" />
-        <ellipse cx="200" cy="312" rx="46" ry="16" fill="#FF7A2E" opacity="0.6" />
-      </g>
-      <g className="ln-float" fill="#F9A90B" style={spin}>
-        <ellipse cx="58" cy="120" rx="12" ry="8" transform="rotate(-20 58 120)" />
-        <rect x="64" y="72" width="5" height="48" rx="2" />
-        <path d="M68 72 C82 82 86 94 78 104 C82 92 78 86 68 84 Z" />
-      </g>
-      <g className="ln-float ln-float2" style={spin}><circle cx="345" cy="130" r="12" fill="#FF4520" /></g>
-      <g fill="#FDFBF4">
-        <path className="ln-spark" d="M330 60 C331 68 332 69 340 70 C332 71 331 72 330 80 C329 72 328 71 320 70 C328 69 329 68 330 60Z" />
-        <path className="ln-spark ln-s2" d="M70 40 C71 46 72 47 78 48 C72 49 71 50 70 56 C69 50 68 49 62 48 C68 47 69 46 70 40Z" />
-        <path className="ln-spark ln-s3" d="M360 250 C361 258 362 259 370 260 C362 261 361 262 360 270 C359 262 358 261 350 260 C358 259 359 258 360 250Z" />
-        <path className="ln-spark ln-s4" d="M40 230 C41 235 42 236 47 237 C42 238 41 239 40 244 C39 239 38 238 33 237 C38 236 39 235 40 230Z" />
-      </g>
-    </svg>
+    <div style={art}>
+      <Photo artist={artist} sizes="(max-width: 600px) 80vw, 440px" />
+      <div aria-hidden="true" style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(20, 27, 51, 0) 50%, rgba(14, 52, 84, 0.85) 88%, #0E3858 100%)" }} />
+    </div>
   );
 }
 
@@ -231,8 +197,7 @@ export function LineupHero() {
     else if (Math.abs(dx) < 8 && Math.abs(dy) < 8) setS((p) => ({ ...p, flipped: !p.flipped }));
   }
 
-  const s0 = slide(0, s);
-  const s1 = slide(1, s);
+  const slides = ARTISTS.map((_, k) => slide(k, s));
 
   return (
     <>
@@ -284,19 +249,17 @@ export function LineupHero() {
           <div className="ln-flip" style={{ position: "absolute", inset: 0, transformStyle: "preserve-3d", transition: `transform 0.8s ${EASE}`, transform: s.flipped ? "rotateY(180deg)" : "rotateY(0deg)" }}>
             <div style={{ ...face, background: "linear-gradient(172deg, #141B33 0%, #10243F 42%, #0A5470 100%)", color: "#FDFBF4", boxShadow: `${face.boxShadow}, inset 0 1px 0 rgba(255, 255, 255, 0.14)` }}>
               <div aria-hidden="true" style={{ position: "absolute", right: -40, top: -40, width: 180, height: 180, borderRadius: "50%", background: "radial-gradient(circle, rgba(253, 251, 244, 0.16), rgba(253, 251, 244, 0) 70%)" }} />
-              <div aria-hidden={s0.hidden} style={{ position: "absolute", inset: 0, ...s0.art }}><ImmanuelArt /></div>
-              <div aria-hidden={s1.hidden} style={{ position: "absolute", inset: 0, ...s1.art }}><UnarvArt /></div>
+              {ARTISTS.map((a, k) => (
+                <div key={a.name} aria-hidden={slides[k].hidden} style={{ position: "absolute", inset: 0, ...slides[k].art }}><ArtistPhoto artist={a} /></div>
+              ))}
               <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: "42%" }}>
-                <div aria-hidden={s0.hidden} style={{ ...textBox, ...s0.text }}>
-                  <span style={{ ...pill, background: "#F9A90B", color: "#0B1020" }}>WORSHIP LEADER</span>
-                  <h2 className="o26-ff-fredoka" style={nameStyle}>Immanuel Henry</h2>
-                  <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5, color: "#E6E3DA" }}>{BLURBS[0]}</p>
-                </div>
-                <div aria-hidden={s1.hidden} style={{ ...textBox, ...s1.text }}>
-                  <span style={{ ...pill, background: "#FDFBF4", color: "#0B1020" }}>LIVE BAND</span>
-                  <h2 className="o26-ff-fredoka" style={nameStyle}>Unarv Band</h2>
-                  <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5, color: "#DCE8EE" }}>{BLURBS[1]}</p>
-                </div>
+                {ARTISTS.map((a, k) => (
+                  <div key={a.name} aria-hidden={slides[k].hidden} style={{ ...textBox, ...slides[k].text }}>
+                    <span style={{ ...pill, ...a.pill }}>{a.role}</span>
+                    <h2 className="o26-ff-fredoka" style={nameStyle}>{a.name}</h2>
+                    <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5, color: "#E6E3DA" }}>{a.blurb}</p>
+                  </div>
+                ))}
               </div>
               <button type="button" className="ln-flipbtn" aria-label="Flip card to see pictures" onClick={flip} style={{ ...flipBtn, zIndex: 3 }}>
                 {FLIP_ICON}Pictures
@@ -312,15 +275,8 @@ export function LineupHero() {
                 <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: 1.5, color: "#F9A90B" }}>{cur.role}</span>
                 <span className="o26-ff-fredoka" style={{ fontWeight: 600, fontSize: 28, lineHeight: 1.05 }}>{cur.name}</span>
               </div>
-              <div style={{ flexGrow: 1, minHeight: 0, display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gridTemplateRows: "repeat(2, minmax(0, 1fr))", gap: 10 }}>
-                <div role="img" aria-label="Photo placeholder" style={{ gridRow: "span 2", borderRadius: 18, background: cur.photos[0], display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 6, color: "#FDFBF4", fontSize: 12, fontWeight: 600 }}>
-                  <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                    <rect x="3" y="6" width="18" height="14" rx="3" /><circle cx="12" cy="13" r="3.5" /><path d="M8 6l1.5-2h5L16 6" />
-                  </svg>
-                  [PHOTO 1]
-                </div>
-                <div role="img" aria-label="Photo placeholder" style={{ borderRadius: 18, background: cur.photos[1], display: "flex", alignItems: "center", justifyContent: "center", color: "#0B1020", fontSize: 12, fontWeight: 600 }}>[PHOTO 2]</div>
-                <div role="img" aria-label="Photo placeholder" style={{ borderRadius: 18, background: cur.photos[2], display: "flex", alignItems: "center", justifyContent: "center", color: "#FDFBF4", fontSize: 12, fontWeight: 600 }}>[PHOTO 3]</div>
+              <div style={{ position: "relative", flexGrow: 1, minHeight: 0, borderRadius: 18, overflow: "hidden", background: "#0B1020" }}>
+                <Photo artist={cur} sizes="(max-width: 600px) 80vw, 400px" />
               </div>
               <p style={{ margin: 0, fontSize: 14, lineHeight: 1.55, color: "#E6E3DA" }}>{cur.bio}</p>
               <button type="button" className="ln-flipbtn" aria-label="Flip card back" onClick={flip} style={flipBtn}>

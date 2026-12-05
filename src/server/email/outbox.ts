@@ -1,20 +1,21 @@
 import { sql } from "drizzle-orm";
 import { db } from "@/db/client";
 import { getEmailSender } from "@/server/email/sender";
-import { cancellationEmail, refundNoticeEmail, ticketCid, ticketsEmail } from "@/server/email/templates";
+import { cancellationEmail, paymentRejectedEmail, refundNoticeEmail, ticketCid, ticketsEmail } from "@/server/email/templates";
 import { loadBookingWithTickets } from "@/server/tickets/loadBooking";
 import { qrPng } from "@/server/tickets/qr";
 import { qrPayload } from "@/server/tickets/tokens";
 
 const MAX_ATTEMPTS = 5;
 
-type Row = { id: string; booking_id: string; kind: "tickets" | "refund_notice" | "cancellation"; attempts: number };
+type Row = { id: string; booking_id: string; kind: "tickets" | "refund_notice" | "cancellation" | "payment_rejected"; attempts: number };
 
 async function buildMessage(row: Row) {
   const b = await loadBookingWithTickets(row.booking_id);
   if (!b) throw new Error(`Booking ${row.booking_id} not found`);
   if (row.kind === "refund_notice") return { to: b.email, ...refundNoticeEmail(b) };
   if (row.kind === "cancellation") return { to: b.email, ...cancellationEmail(b) };
+  if (row.kind === "payment_rejected") return { to: b.email, ...paymentRejectedEmail(b) };
   const attachments = await Promise.all(
     b.tickets
       .filter((t) => t.token !== null)

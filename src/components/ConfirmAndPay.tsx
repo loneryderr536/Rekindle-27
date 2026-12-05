@@ -19,7 +19,8 @@ type Hold = {
   accessToken: string;
   amountPaise: number;
   holdExpiresAt: string;
-  razorpayOrderId: string;
+  /** Null in manual-UPI mode: the guest pays on their booking page instead of a popup. */
+  razorpayOrderId: string | null;
   razorpayKeyId: string;
   /** serverNow - clientNow, so the countdown runs on the server's clock even if the device clock is off. */
   clockOffsetMs: number;
@@ -108,6 +109,11 @@ export function ConfirmAndPay({ attendee }: { attendee: Attendee | null }) {
       }
       const body = (await res.json()) as Omit<Hold, "clockOffsetMs"> & { name: string; email: string; phone: string };
       if (cancelled || holdRef.current) return;
+      if (!body.razorpayOrderId) {
+        // Manual UPI hold: its pay page (QR + UTR form) is the booking page.
+        router.replace(`/booking/${body.accessToken}`);
+        return;
+      }
       const dateHeader = res.headers.get("date");
       const h: Hold = {
         bookingId: body.bookingId,
@@ -130,7 +136,7 @@ export function ConfirmAndPay({ attendee }: { attendee: Attendee | null }) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [router]);
 
   /** Gives the held seats back so the guest can book again. */
   async function releaseHold(h: Hold) {
@@ -170,6 +176,11 @@ export function ConfirmAndPay({ attendee }: { attendee: Attendee | null }) {
   const pay = useCallback(
     async (h: Hold, who: Omit<CheckoutDetails, "turnstileToken">) => {
       // Checkout must time out 30 s before the hold does; with less time left it isn't opened at all.
+      if (!h.razorpayOrderId) {
+        router.push(`/booking/${h.accessToken}`);
+        return;
+      }
+      const orderId = h.razorpayOrderId;
       const timeoutSeconds = checkoutTimeoutSeconds(remainingMs(h.holdExpiresAt, Date.now(), h.clockOffsetMs));
       if (timeoutSeconds === null) {
         expireHold();
@@ -180,7 +191,7 @@ export function ConfirmAndPay({ attendee }: { attendee: Attendee | null }) {
         const handle = await openRazorpayCheckout({
           timeoutSeconds,
           keyId: h.razorpayKeyId,
-          orderId: h.razorpayOrderId,
+          orderId,
           amountPaise: h.amountPaise,
           name: who.name,
           email: who.email,
@@ -225,7 +236,14 @@ export function ConfirmAndPay({ attendee }: { attendee: Attendee | null }) {
       setNotice({ tone: "error", text: holdErrorMessage("NETWORK", "") });
       return;
     }
-    const body = (await res.json().catch(() => ({}))) as Partial<Hold> & { error?: ApiError };
+    const body = (await res.json().catch(() => ({}))) as Partial<Hold> & { error?: ApiError; paymentMode?: string };
+    if (res.ok && body.paymentMode === "upi" && body.accessToken) {
+      // Manual UPI: the seats are held; the booking page shows the QR and takes the UTR.
+      saveHoldToken(body.accessToken);
+      clearAttendee();
+      router.push(`/booking/${body.accessToken}`);
+      return;
+    }
     if (!res.ok || !body.razorpayOrderId) {
       const err = body.error ?? { code: "internal_error", message: "" };
       setNotice({ tone: "error", text: holdErrorMessage(err.code, err.message) });
@@ -253,7 +271,7 @@ export function ConfirmAndPay({ attendee }: { attendee: Attendee | null }) {
         title="Confirm & pay"
         lead={
           attendee ? (
-            <>Review your order for {attendee.name}&apos;s booking, then pay to confirm. Your spot is held for 10 minutes.</>
+            <>Review your order for {attendee.name}&apos;s booking, then pay to confirm. Your spot is held while you pay.</>
           ) : (
             "Your booking is on hold. Pay now, or release it to start again."
           )

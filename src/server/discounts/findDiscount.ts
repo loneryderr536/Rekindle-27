@@ -37,7 +37,7 @@ export async function findDiscount(
       .where(and(
         eq(bookings.discountCode, row.code),
         or(
-          inArray(bookings.status, ["paid", "comp", "refund_due"]),
+          inArray(bookings.status, ["paid", "comp", "refund_due", "verifying"]),
           and(eq(bookings.status, "pending"), gt(bookings.holdExpiresAt, now)),
         ),
       ));

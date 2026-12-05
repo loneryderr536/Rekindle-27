@@ -2,7 +2,11 @@
 
 import { useState, type PointerEvent } from "react";
 
-type FaceProps = { qr: string; index: number; count: number; eventName: string; shortDate: string };
+type FaceProps = {
+  qr: string; index: number; count: number; eventName: string; shortDate: string;
+  /** Payment not verified yet: amber "Pending" instead of the green "Active". */
+  pending?: boolean;
+};
 type DetailsProps = {
   qr: string;
   index: number;
@@ -20,7 +24,7 @@ const NOTCH = "radial-gradient(circle at 0 204px, #0000 14px, #000 14.5px) left 
 const LOGO = "/landing/logo.png";
 
 /** The floating holographic card with its entry QR. */
-export function TicketFace({ qr, index, count, eventName, shortDate }: FaceProps) {
+export function TicketFace({ qr, index, count, eventName, shortDate, pending = false }: FaceProps) {
   const [tilt, setTilt] = useState({ x: 0, y: 0 });
   const { x: tx, y: ty } = tilt;
 
@@ -54,8 +58,8 @@ export function TicketFace({ qr, index, count, eventName, shortDate }: FaceProps
               </div>
               <div style={{ position: "relative", padding: "10px 20px 0", display: "flex", justifyContent: "space-between", alignItems: "center", height: 46, boxSizing: "border-box" }}>
                 <span style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 15, fontWeight: 600 }}>
-                  <span aria-hidden="true" className="tk-pulse" style={{ width: 9, height: 9, borderRadius: "50%", background: "#3FE0A0", boxShadow: "0 0 10px #3FE0A0" }} />
-                  Active
+                  <span aria-hidden="true" className="tk-pulse" style={{ width: 9, height: 9, borderRadius: "50%", background: pending ? "#F9A90B" : "#3FE0A0", boxShadow: `0 0 10px ${pending ? "#F9A90B" : "#3FE0A0"}` }} />
+                  {pending ? "Pending" : "Active"}
                 </span>
                 <span style={{ fontSize: 14, fontWeight: 600 }}>{shortDate}</span>
               </div>

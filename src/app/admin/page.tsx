@@ -4,11 +4,13 @@ import { BookingsTable } from "@/components/BookingsTable";
 import { formatInr } from "@/lib/money";
 import { getDashboard } from "@/server/admin/dashboard";
 import { requireAdminPage } from "@/server/auth/guard";
+import { countPaymentQueue } from "@/server/payments/upiManual";
 
 export const metadata: Metadata = { title: "Dashboard", robots: { index: false } };
 export const dynamic = "force-dynamic";
 
 const TOOLS = [
+  { href: "/admin/payments", label: "Payments", desc: "Verify UPI payments against the bank, issue tickets." },
   { href: "/admin/checkins", label: "Check-ins", desc: "Live check-in progress across every gate." },
   { href: "/admin/bookings", label: "Bookings", desc: "Search by code, email, phone or name." },
   { href: "/admin/seats", label: "Seats", desc: "Block seats, issue comps, or sell for cash." },
@@ -20,7 +22,7 @@ const TOOLS = [
 
 export default async function AdminHome() {
   await requireAdminPage(["admin"]);
-  const d = await getDashboard();
+  const [d, waiting] = await Promise.all([getDashboard(), countPaymentQueue()]);
   return (
     <main className="mx-auto w-full max-w-5xl space-y-8 px-4 py-8">
       <header className="flex flex-wrap items-end justify-between gap-4">
@@ -30,6 +32,16 @@ export default async function AdminHome() {
           Export CSV
         </a>
       </header>
+
+      {waiting > 0 && (
+        <Link href="/admin/payments" className="o26-card flex items-center justify-between gap-4 p-5 ring-2 ring-marigold">
+          <span>
+            <span className="font-display text-xl font-bold">{waiting} UPI {waiting === 1 ? "payment" : "payments"} waiting for verification</span>
+            <span className="block text-sm text-muted">Guests are waiting for their tickets. Check the bank statement and approve.</span>
+          </span>
+          <span className="btn-primary shrink-0">Verify now</span>
+        </Link>
+      )}
 
       <section aria-labelledby="tools-h" className="space-y-3">
         <h2 id="tools-h" className="font-display text-lg font-bold">Tools</h2>

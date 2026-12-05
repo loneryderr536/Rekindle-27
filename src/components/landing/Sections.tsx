@@ -60,13 +60,17 @@ const PLAN = [
   },
   {
     href: LINKS.register, bg: "#F9A90B", fg: "#0B1020", kColor: "#0B1020", k: "03 · REGISTRATION", title: "Save your seat",
-    body: "Your details, your seats, then pay. Your tickets arrive by email.", go: "Register now",
+    body: "Your details, pay by UPI, and your tickets unlock once we confirm the payment.", go: "Register now",
   },
 ];
 
 const FAQ = [
   { q: "Who is ONE·26 for?", a: "It's planned with young people in mind, and everyone is welcome — friends, families and first-timers.", open: true },
-  { q: "Is there an entry fee?", a: `Yes. Entry is ${EVENT.entryFee} per person. Choose your seats on the Register page.` },
+  { q: "Is there an entry fee?", a: `Yes. Entry is ${EVENT.entryFee} per person. Book on the Register page.` },
+  {
+    q: "How do I pay?",
+    a: "By UPI: scan the QR on your booking page with any UPI app, then enter the 12-digit UTR number. Our team checks every payment by hand, usually within 24 hours, and your ticket QR appears on the booking page and in your email as soon as it's confirmed.",
+  },
   { q: "Can I bring friends?", a: "Yes — add them when you register and we'll keep your seats together." },
   { q: "Where do I park?", a: "[PARKING INFO]" },
 ];

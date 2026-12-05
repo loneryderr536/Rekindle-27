@@ -43,7 +43,7 @@ export async function getDashboard(now: Date = new Date()): Promise<{
              count(b.id)::int AS used
         FROM discount_codes d
         LEFT JOIN bookings b ON b.discount_code = d.code
-         AND (b.status IN ('paid', 'comp', 'refund_due')
+         AND (b.status IN ('paid', 'comp', 'refund_due', 'verifying')
               OR (b.status = 'pending' AND b.hold_expires_at > ${now}))
        GROUP BY d.id, d.code, d.percent, d.active, d.max_uses
        ORDER BY d.code`),

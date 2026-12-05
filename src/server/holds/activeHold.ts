@@ -8,7 +8,8 @@ export type ActiveHold = {
   accessToken: string;
   amountPaise: number;
   holdExpiresAt: Date;
-  razorpayOrderId: string;
+  /** Null for manual-UPI holds (no gateway order). */
+  razorpayOrderId: string | null;
   name: string;
   email: string;
   phone: string;
@@ -17,16 +18,16 @@ export type ActiveHold = {
 
 type Row = {
   id: string; public_code: string; access_token: string; amount_paise: number; hold_expires_at: Date;
-  razorpay_order_id: string; name: string; email: string; phone: string;
+  razorpay_order_id: string | null; name: string; email: string; phone: string;
 };
 
-/** The guest's hold, if it is still pending, unexpired by `now` and has its Razorpay order (so it can be paid). */
+/** The guest's hold, if it is still pending and unexpired by `now` (Razorpay holds also need their order). */
 export async function getActiveHold(accessToken: string, now: Date = new Date()): Promise<ActiveHold | null> {
   const { rows } = await db.execute<Row>(sql`
     SELECT id, public_code, access_token, amount_paise, hold_expires_at, razorpay_order_id, name, email, phone
       FROM bookings
      WHERE access_token = ${accessToken} AND status = 'pending'
-       AND hold_expires_at > ${now} AND razorpay_order_id IS NOT NULL`);
+       AND hold_expires_at > ${now}`);
   const b = rows[0];
   if (!b) return null;
   const seats = await db.execute<{ id: string }>(sql`

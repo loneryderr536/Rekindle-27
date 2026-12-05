@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { LandingHeader } from "@/components/landing/LandingHeader";
+import { QuickBookButton } from "@/components/landing/QuickBookButton";
 import { RevealFallback } from "@/components/landing/RevealFallback";
 import { AboutSection, FaqSection, LandingFooter, PlanSection, RekindleSection } from "@/components/landing/Sections";
 import { Stats } from "@/components/landing/Stats";
@@ -40,6 +41,7 @@ export default async function Home() {
         <FaqSection />
       </main>
       <LandingFooter />
+      <QuickBookButton />
       <RevealFallback />
     </div>
   );

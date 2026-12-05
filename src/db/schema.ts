@@ -1,12 +1,12 @@
 import { sql } from "drizzle-orm";
 import {
-  boolean, check, doublePrecision, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, uuid,
+  boolean, check, doublePrecision, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid,
 } from "drizzle-orm/pg-core";
 
 export const seatStatus = pgEnum("seat_status", ["available", "held", "sold", "blocked"]);
-export const bookingStatus = pgEnum("booking_status", ["pending", "paid", "expired", "comp", "refund_due", "refunded", "cancelled"]);
+export const bookingStatus = pgEnum("booking_status", ["pending", "paid", "expired", "comp", "refund_due", "refunded", "cancelled", "verifying", "rejected"]);
 export const adminRole = pgEnum("admin_role", ["admin", "scanner"]);
-export const outboxKind = pgEnum("outbox_kind", ["tickets", "refund_notice", "cancellation"]);
+export const outboxKind = pgEnum("outbox_kind", ["tickets", "refund_notice", "cancellation", "payment_rejected"]);
 export const outboxStatus = pgEnum("outbox_status", ["pending", "sent", "failed"]);
 
 const id = () => uuid("id").primaryKey().defaultRandom();
@@ -47,6 +47,15 @@ export const bookings = pgTable(
     razorpayOrderId: text("razorpay_order_id").unique(),
     razorpayPaymentId: text("razorpay_payment_id").unique(),
     refundAmountPaise: integer("refund_amount_paise"),
+    /** Manual UPI: the 12-digit UPI reference (UTR) the guest typed after paying. Unique (outside rejected bookings) so one payment cannot pay twice. */
+    upiRef: text("upi_ref"),
+    /** Manual UPI: when the guest submitted their UTR (status became `verifying`). */
+    paymentSubmittedAt: tstz("payment_submitted_at"),
+    /** Manual UPI: when, and by which admin, the payment was approved or rejected. */
+    verifiedAt: tstz("verified_at"),
+    verifiedBy: uuid("verified_by"),
+    /** Manual UPI: shown to the guest when the payment was not received. */
+    rejectionReason: text("rejection_reason"),
     holdExpiresAt: tstz("hold_expires_at").notNull(),
     paidAt: tstz("paid_at"),
     createdAt: createdAt(),
@@ -57,6 +66,9 @@ export const bookings = pgTable(
     check("bookings_discount_paise_nonneg", sql`${t.discountPaise} >= 0`),
     index("bookings_discount_code_idx").on(t.discountCode),
     index("bookings_lower_email_idx").on(sql`lower(trim(${t.email}))`),
+    index("bookings_status_submitted_idx").on(t.status, t.paymentSubmittedAt),
+    // Rejected bookings always carry a reason, so this skips them without naming the new enum value.
+    uniqueIndex("bookings_upi_ref_active_uq").on(t.upiRef).where(sql`${t.rejectionReason} IS NULL`),
   ],
 );
 

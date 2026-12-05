@@ -8,6 +8,8 @@ function booking(over: Partial<BookingWithTickets> = {}): BookingWithTickets {
   return {
     id: "b1", publicCode: "ABC123", accessToken: "acc_token_1", name: "Asha Rao", email: "asha@example.com",
     status: "paid", amountPaise: 230000, refundAmountPaise: null, seatCount: 2, paidAt: null,
+    phone: "+919876543210", upiRef: null, paymentSubmittedAt: null, rejectionReason: null,
+    holdExpiresAt: new Date("2027-01-01T00:00:00Z"),
     tickets: [
       { seatLabel: "G-A-1", tierName: "Gold", pricePaise: 150000, token: TOKEN },
       { seatLabel: "S-A-1", tierName: "Silver", pricePaise: 80000, token: "U".repeat(43) },

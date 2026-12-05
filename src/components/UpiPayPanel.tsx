@@ -1,0 +1,195 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { clearHoldToken } from "@/lib/activeHold";
+import { formatCountdown } from "@/lib/countdown";
+import { formatInr } from "@/lib/money";
+import { isValidUtr, normalizeUtr, UPI_PAYEE, VERIFY_WITHIN_HOURS } from "@/lib/upi";
+
+type Props = {
+  accessToken: string;
+  publicCode: string;
+  amountPaise: number;
+  /** ISO time the seat hold ends; null when it already has (the guest may still have paid). */
+  holdExpiresAt: string | null;
+  /** QR (data URL) of the upi://pay link with amount and booking code filled in. */
+  qrDataUrl: string;
+  upiLink: string;
+};
+
+/**
+ * Manual UPI checkout on the booking page: pay the organiser's account by UPI, then type the
+ * 12-digit UTR so an admin can match it against the bank statement.
+ */
+export function UpiPayPanel({ accessToken, publicCode, amountPaise, holdExpiresAt, qrDataUrl, upiLink }: Props) {
+  const router = useRouter();
+  const [now, setNow] = useState(() => Date.now());
+  const [showBankQr, setShowBankQr] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [utr, setUtr] = useState("");
+  const [paidChecked, setPaidChecked] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [releasing, setReleasing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!holdExpiresAt) return;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [holdExpiresAt]);
+  const remaining = holdExpiresAt ? new Date(holdExpiresAt).getTime() - now : 0;
+  const expired = remaining <= 0;
+
+  async function copyVpa() {
+    try {
+      await navigator.clipboard.writeText(UPI_PAYEE.vpa);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Clipboard blocked: the ID is on screen to copy by hand.
+    }
+  }
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    if (!isValidUtr(utr)) {
+      setError("The UTR is the 12-digit number in your UPI app's payment details (e.g. 412345678901).");
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await fetch("/api/payments/upi", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ accessToken, utr: normalizeUtr(utr) }),
+      });
+      const body = (await res.json().catch(() => null)) as { error?: { code?: string; message?: string } } | null;
+      if (!res.ok && body?.error?.code !== "ALREADY_SUBMITTED") {
+        setError(body?.error?.message ?? "Couldn't submit. Please try again.");
+        return;
+      }
+      clearHoldToken();
+      router.refresh();
+    } catch {
+      setError("Couldn't reach the box office. Check your connection and try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function release() {
+    if (!window.confirm("Release your seats? Only do this if you have NOT paid.")) return;
+    setReleasing(true);
+    try {
+      await fetch("/api/holds/current", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ accessToken }),
+      });
+      clearHoldToken();
+      router.push("/register");
+    } finally {
+      setReleasing(false);
+    }
+  }
+
+  return (
+    <div className="mt-6 space-y-6">
+      {/* Step 1: pay */}
+      <div className="o26-card p-6">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="font-display m-0 text-xl font-semibold">1 · Pay by UPI</h2>
+          {holdExpiresAt && !expired && (
+            <span className="text-sm text-muted">
+              Seats held for <span className="font-semibold tabular-nums text-flame">{formatCountdown(remaining)}</span>
+            </span>
+          )}
+        </div>
+
+        <p className="mt-3 text-sm text-muted">
+          Scan with GPay, PhonePe, Paytm or any UPI app. The amount and your booking code are filled in for you.
+        </p>
+
+        <div className="mt-4 flex flex-col items-center gap-3">
+          <div className="rounded-2xl bg-white p-3 shadow-[0_10px_30px_rgba(11,16,32,0.12)] ring-1 ring-line">
+            {/* eslint-disable-next-line @next/next/no-img-element -- data: URL generated on the server */}
+            <img src={qrDataUrl} alt={`UPI QR code to pay ${formatInr(amountPaise)}`} width={232} height={232} className="block" />
+          </div>
+          <p className="font-display m-0 text-3xl font-semibold tabular-nums">{formatInr(amountPaise)}</p>
+          <p className="m-0 text-center text-sm">
+            Paying <strong>{UPI_PAYEE.name}</strong>
+            <br />
+            <span className="text-muted">{UPI_PAYEE.bank}</span>
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-2 text-sm">
+            <code className="rounded-lg bg-sand px-2 py-1 ring-1 ring-line">{UPI_PAYEE.vpa}</code>
+            <button type="button" className="underline" onClick={() => void copyVpa()}>{copied ? "Copied" : "Copy UPI ID"}</button>
+          </div>
+          {/* On a phone the QR can't scan itself: this opens the UPI app chooser directly. */}
+          <div className="sm:hidden">
+            <a href={upiLink} className="btn-primary">Open UPI app to pay</a>
+          </div>
+          <p className="m-0 text-center text-xs text-muted">
+            Please add <strong>{publicCode}</strong> in the payment note if your app asks.
+          </p>
+          <button type="button" className="text-sm underline" onClick={() => setShowBankQr((v) => !v)}>
+            {showBankQr ? "Hide bank QR" : "QR not working? Use the bank's QR instead"}
+          </button>
+          {showBankQr && (
+            <div className="flex flex-col items-center gap-2">
+              {/* eslint-disable-next-line @next/next/no-img-element -- static image from /public */}
+              <img src={UPI_PAYEE.staticQrSrc} alt={`${UPI_PAYEE.bank} UPI QR for ${UPI_PAYEE.name}`} width={260} className="rounded-xl ring-1 ring-line" />
+              <p className="m-0 text-center text-sm font-semibold text-danger">
+                This QR has no amount in it: enter exactly {formatInr(amountPaise)} yourself.
+              </p>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Step 2: tell us the UTR */}
+      <form onSubmit={submit} className="o26-card space-y-4 p-6">
+        <h2 className="font-display m-0 text-xl font-semibold">2 · Tell us you&apos;ve paid</h2>
+        <p className="m-0 text-sm text-muted">
+          After paying, open the payment in your UPI app and find the <strong>12-digit UTR / UPI reference number</strong>.
+          We check every payment against our bank statement by hand.
+        </p>
+        <label className="block">
+          <span className="text-sm font-semibold">UTR / UPI reference number</span>
+          <input
+            inputMode="numeric"
+            autoComplete="off"
+            maxLength={16}
+            placeholder="e.g. 412345678901"
+            value={utr}
+            onChange={(e) => setUtr(e.target.value)}
+            className="mt-1 w-full rounded-xl border border-line bg-white px-4 py-3 text-lg tracking-widest tabular-nums"
+            required
+          />
+        </label>
+        <label className="flex items-start gap-3 text-sm">
+          <input type="checkbox" className="mt-1" checked={paidChecked} onChange={(e) => setPaidChecked(e.target.checked)} />
+          <span>I have paid {formatInr(amountPaise)} to {UPI_PAYEE.name}.</span>
+        </label>
+        {error && <p role="alert" className="m-0 text-sm font-medium text-danger">{error}</p>}
+        <button type="submit" className="btn-primary w-full" disabled={busy || !paidChecked || !utr.trim()}>
+          {busy ? "Submitting…" : "Submit for verification"}
+        </button>
+        <p className="m-0 text-xs text-muted">
+          Your tickets unlock here once our team confirms the money reached the bank, usually within {VERIFY_WITHIN_HOURS} hours.
+          {expired && " Your seat hold has run out, but if you already paid, submit the UTR anyway and we'll do our best to keep seats for you."}
+        </p>
+      </form>
+
+      {!expired && (
+        <div className="text-center">
+          <button type="button" className="text-sm text-muted underline" disabled={releasing} onClick={() => void release()}>
+            {releasing ? "Releasing…" : "I haven't paid — release my seats"}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

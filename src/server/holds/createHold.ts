@@ -12,7 +12,9 @@ import { getDefaultTier } from "@/server/seats/defaultTier";
 /** Exactly one of `seatIds` (specific seats, used by admin/internal callers) or `seatCount` (the guest
  *  flow: any N available seats of the event's default tier are picked automatically) must be set. */
 export type CreateHoldInput = { name: string; email: string; phone: string; clientIp?: string;
-  discountCode?: string; guestUserId?: string } & (
+  discountCode?: string; guestUserId?: string;
+  /** Hold length; defaults to HOLD_MINUTES (manual UPI holds are longer). */
+  holdMinutes?: number } & (
     { seatIds: string[]; seatCount?: undefined } | { seatCount: number; seatIds?: undefined }
   );
 
@@ -56,7 +58,7 @@ export async function createHold(input: CreateHoldInput, now: Date = new Date())
   if (!phone) throw new AppError("INVALID_PHONE", "Invalid Indian mobile number", 400);
   const email = input.email.trim().toLowerCase();
   const clientIp = input.clientIp && input.clientIp !== "unknown" ? input.clientIp : null;
-  const holdExpiresAt = new Date(now.getTime() + HOLD_MINUTES * 60_000);
+  const holdExpiresAt = new Date(now.getTime() + (input.holdMinutes ?? HOLD_MINUTES) * 60_000);
 
   try {
     return await db.transaction(async (tx) => {

@@ -39,6 +39,8 @@ export async function searchBookings(q: string, limit = 50): Promise<BookingSumm
 export type AdminBookingDetail = {
   id: string; publicCode: string; name: string; email: string; phone: string;
   status: Booking["status"]; amountPaise: number; paidAt: Date | null; createdAt: Date;
+  upiRef: string | null; paymentSubmittedAt: Date | null; rejectionReason: string | null; verifiedAt: Date | null;
+  paidByUpi: boolean;
   seats: { label: string; tierName: string; pricePaise: number; checkedInAt: Date | null; gate: string | null }[];
 };
 
@@ -46,8 +48,11 @@ export async function getBookingDetail(id: string): Promise<AdminBookingDetail |
   const { rows } = await db.execute<{
     id: string; public_code: string; name: string; email: string; phone: string;
     status: Booking["status"]; amount_paise: number; paid_at: Date | null; created_at: Date;
+    upi_ref: string | null; payment_submitted_at: Date | null; rejection_reason: string | null; verified_at: Date | null;
+    razorpay_payment_id: string | null;
   }>(sql`
-    SELECT id, public_code, name, email, phone, status, amount_paise, paid_at, created_at
+    SELECT id, public_code, name, email, phone, status, amount_paise, paid_at, created_at,
+           upi_ref, payment_submitted_at, rejection_reason, verified_at, razorpay_payment_id
       FROM bookings WHERE id = ${id}`);
   const b = rows[0];
   if (!b) return null;
@@ -64,6 +69,10 @@ export async function getBookingDetail(id: string): Promise<AdminBookingDetail |
     id: b.id, publicCode: b.public_code, name: b.name, email: b.email, phone: b.phone,
     status: b.status, amountPaise: b.amount_paise,
     paidAt: b.paid_at ? new Date(b.paid_at) : null, createdAt: new Date(b.created_at),
+    upiRef: b.upi_ref, rejectionReason: b.rejection_reason,
+    paymentSubmittedAt: b.payment_submitted_at ? new Date(b.payment_submitted_at) : null,
+    verifiedAt: b.verified_at ? new Date(b.verified_at) : null,
+    paidByUpi: b.upi_ref !== null && b.razorpay_payment_id === null,
     seats: items.rows.map((r) => ({
       label: r.label, tierName: r.tier_name, pricePaise: r.price_paise,
       checkedInAt: r.checked_in_at ? new Date(r.checked_in_at) : null, gate: r.gate,

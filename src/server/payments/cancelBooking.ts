@@ -28,12 +28,14 @@ async function voidPaidBooking(tx: Tx, bookingId: string): Promise<void> {
  */
 export async function cancelBooking(bookingId: string, adminUserId: string): Promise<"refund_due" | "cancelled"> {
   return db.transaction(async (tx) => {
-    const { rows } = await tx.execute<{ public_code: string; status: string; amount_paise: number; payment_id: string | null }>(sql`
-      SELECT public_code, status, amount_paise, razorpay_payment_id AS payment_id
+    const { rows } = await tx.execute<{
+      public_code: string; status: string; amount_paise: number; payment_id: string | null; upi_ref: string | null;
+    }>(sql`
+      SELECT public_code, status, amount_paise, razorpay_payment_id AS payment_id, upi_ref
         FROM bookings WHERE id = ${bookingId} FOR UPDATE`);
     const b = rows[0];
     if (!b) throw new AppError("NOT_FOUND", "Booking not found", 404);
-    if (b.status !== "comp" && (b.status !== "paid" || !b.payment_id)) {
+    if (b.status !== "comp" && (b.status !== "paid" || (!b.payment_id && !b.upi_ref))) {
       throw new AppError("NOT_CANCELLABLE", "Only confirmed bookings can be cancelled", 409);
     }
     const { rows: scanned } = await tx.execute(sql`
@@ -47,6 +49,18 @@ export async function cancelBooking(bookingId: string, adminUserId: string): Pro
       await tx.execute(sql`
         INSERT INTO email_outbox (booking_id, kind, status) VALUES (${bookingId}, 'cancellation', 'pending')`);
       await logAudit(adminUserId, "cancel_comp", { bookingId, publicCode: b.public_code }, tx);
+      return "cancelled";
+    }
+    if (!b.payment_id) {
+      // Paid by manual UPI: there is no gateway to refund through. The admin sends the money back by
+      // UPI themselves; the amount is recorded and the guest gets the cancellation email.
+      await tx.execute(sql`
+        UPDATE bookings SET status = 'cancelled', refund_amount_paise = amount_paise WHERE id = ${bookingId}`);
+      await tx.execute(sql`
+        INSERT INTO email_outbox (booking_id, kind, status) VALUES (${bookingId}, 'cancellation', 'pending')`);
+      await logAudit(adminUserId, "cancel_upi_booking", {
+        bookingId, publicCode: b.public_code, utr: b.upi_ref, refundManuallyPaise: b.amount_paise,
+      }, tx);
       return "cancelled";
     }
     await tx.execute(sql`

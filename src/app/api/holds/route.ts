@@ -10,6 +10,7 @@ import { getGateway } from "@/server/payments/gateway";
 import { clientIp } from "@/server/security/clientIp";
 import { rateLimit } from "@/server/security/rateLimit";
 import { verifyTurnstile } from "@/server/security/turnstile";
+import { UPI_HOLD_MINUTES } from "@/lib/upi";
 
 // Generous: Turnstile stops bots, and many guests can share one IP (offices, colleges, mobile carriers).
 const LIMIT = 60;
@@ -44,7 +45,23 @@ export async function POST(req: Request): Promise<Response> {
 
     // No sign-in: identity is whatever was typed on /register, same as any other guest checkout.
     // Turnstile plus the per-IP limit above are the abuse controls for this route.
-    const hold = await createHold({ ...input, clientIp: ip });
+    const upi = env.PAYMENT_MODE === "upi";
+    const hold = await createHold({ ...input, clientIp: ip, holdMinutes: upi ? UPI_HOLD_MINUTES : undefined });
+
+    if (upi) {
+      // Manual UPI: no gateway order. The guest pays on their booking page and submits the UTR there.
+      return Response.json(
+        {
+          bookingId: hold.bookingId,
+          publicCode: hold.publicCode,
+          accessToken: hold.accessToken,
+          amountPaise: hold.amountPaise,
+          holdExpiresAt: hold.holdExpiresAt.toISOString(),
+          paymentMode: "upi",
+        },
+        { status: 201 },
+      );
+    }
 
     let orderId: string;
     try {
@@ -70,6 +87,7 @@ export async function POST(req: Request): Promise<Response> {
         holdExpiresAt: hold.holdExpiresAt.toISOString(),
         razorpayOrderId: orderId,
         razorpayKeyId: env.NEXT_PUBLIC_RAZORPAY_KEY_ID,
+        paymentMode: "razorpay",
       },
       { status: 201 },
     );

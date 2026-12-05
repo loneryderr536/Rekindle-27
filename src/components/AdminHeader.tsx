@@ -3,6 +3,7 @@ import { StaffBar, type StaffLink } from "@/components/StaffBar";
 
 const LINKS: StaffLink[] = [
   { href: "/admin", label: "Dashboard" },
+  { href: "/admin/payments", label: "Payments" },
   { href: "/admin/checkins", label: "Check-ins" },
   { href: "/admin/bookings", label: "Bookings" },
   { href: "/admin/seats", label: "Seats" },

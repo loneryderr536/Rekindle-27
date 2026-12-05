@@ -13,13 +13,14 @@ export type TicketInfo = {
 export type BookingWithTickets = Pick<
   Booking,
   "id" | "publicCode" | "accessToken" | "name" | "email" | "status" | "amountPaise" | "refundAmountPaise" | "seatCount"
-  | "paidAt"
+  | "paidAt" | "upiRef" | "paymentSubmittedAt" | "rejectionReason" | "holdExpiresAt" | "phone"
 > & { tickets: TicketInfo[] };
 
 type BookingRow = {
   id: string; public_code: string; access_token: string; name: string; email: string;
   status: Booking["status"]; amount_paise: number; refund_amount_paise: number | null; seat_count: number;
-  paid_at: Date | null;
+  paid_at: Date | null; upi_ref: string | null; payment_submitted_at: Date | null; rejection_reason: string | null;
+  hold_expires_at: Date; phone: string;
 };
 
 async function loadTickets(bookingId: string): Promise<TicketInfo[]> {
@@ -47,6 +48,11 @@ function toBooking(b: BookingRow, tickets: TicketInfo[]): BookingWithTickets {
     refundAmountPaise: b.refund_amount_paise,
     seatCount: b.seat_count,
     paidAt: b.paid_at ? new Date(b.paid_at) : null,
+    upiRef: b.upi_ref,
+    paymentSubmittedAt: b.payment_submitted_at ? new Date(b.payment_submitted_at) : null,
+    rejectionReason: b.rejection_reason,
+    holdExpiresAt: new Date(b.hold_expires_at),
+    phone: b.phone,
     tickets,
   };
 }
@@ -57,7 +63,8 @@ export async function loadBookingWithTickets(bookingId: string): Promise<Booking
   // instead of waiting on each other.
   const [{ rows }, tickets] = await Promise.all([
     db.execute<BookingRow>(sql`
-      SELECT id, public_code, access_token, name, email, status, amount_paise, refund_amount_paise, seat_count, paid_at
+      SELECT id, public_code, access_token, name, email, status, amount_paise, refund_amount_paise, seat_count, paid_at,
+             upi_ref, payment_submitted_at, rejection_reason, hold_expires_at, phone
         FROM bookings WHERE id = ${bookingId}`),
     loadTickets(bookingId),
   ]);
@@ -68,7 +75,8 @@ export async function loadBookingWithTickets(bookingId: string): Promise<Booking
 export async function getBookingByAccessToken(token: string): Promise<BookingWithTickets | null> {
   // Looks up the booking directly by access token instead of a separate token→id query first.
   const { rows } = await db.execute<BookingRow>(sql`
-    SELECT id, public_code, access_token, name, email, status, amount_paise, refund_amount_paise, seat_count, paid_at
+    SELECT id, public_code, access_token, name, email, status, amount_paise, refund_amount_paise, seat_count, paid_at,
+             upi_ref, payment_submitted_at, rejection_reason, hold_expires_at, phone
       FROM bookings WHERE access_token = ${token}`);
   const b = rows[0];
   if (!b) return null;

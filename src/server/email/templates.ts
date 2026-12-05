@@ -32,7 +32,7 @@ export function ticketsEmail(b: BookingWithTickets): { subject: string; html: st
   const html = `<!doctype html>
 <html><body style="font-family:sans-serif">
 <p>Hi ${escapeHtml(b.name)},</p>
-<p>Your booking <strong>${escapeHtml(b.publicCode)}</strong> is confirmed. Total paid: ${formatInr(b.amountPaise)}.</p>
+<p>We have received your payment. Your booking <strong>${escapeHtml(b.publicCode)}</strong> is confirmed. Total paid: ${formatInr(b.amountPaise)}.</p>
 ${blocks}
 <p>Show one QR code per person at the gate. You can also view your tickets any time at
 <a href="${escapeHtml(link)}">${escapeHtml(link)}</a>.</p>
@@ -64,4 +64,22 @@ export function refundNoticeEmail(b: BookingWithTickets): { subject: string; htm
 <p>Refund amount: <strong>${amount}</strong>. It should reach your original payment method within 5&ndash;7 working days.</p>
 </body></html>`;
   return { subject: `Refund for booking ${b.publicCode}`, html };
+}
+
+/** Manual UPI: an admin could not find the guest's payment in the bank. */
+export function paymentRejectedEmail(
+  b: BookingWithTickets & { rejectionReason?: string | null },
+): { subject: string; html: string } {
+  const link = `${env.APP_URL}/booking/${b.accessToken}`;
+  const reason = b.rejectionReason ? `<p>Reason: <em>${escapeHtml(b.rejectionReason)}</em></p>` : "";
+  const html = `<!doctype html>
+<html><body style="font-family:sans-serif">
+<p>Hi ${escapeHtml(b.name)},</p>
+<p>We could not confirm the UPI payment of ${formatInr(b.amountPaise)} for booking <strong>${escapeHtml(b.publicCode)}</strong>,
+so no tickets were issued and the seats have been released.</p>
+${reason}
+<p>If money did leave your account, reply to this email with a screenshot of the payment and we will sort it out.
+Details: <a href="${escapeHtml(link)}">${escapeHtml(link)}</a></p>
+</body></html>`;
+  return { subject: `Payment not received – ${b.publicCode}`, html };
 }

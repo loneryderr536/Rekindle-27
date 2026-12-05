@@ -17,6 +17,11 @@ const envSchema = z.object({
   APP_URL: z.string().url(),
   NEXT_PUBLIC_SUPABASE_URL: z.string().url(),
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: secret,
+  /**
+   * How guests pay. `upi` (default): pay the organiser's bank by UPI QR, enter the UTR, an admin
+   * verifies it by hand (src/server/payments/upiManual.ts). `razorpay`: the Razorpay popup.
+   */
+  PAYMENT_MODE: z.enum(["upi", "razorpay"]).default("upi"),
   /** `razorpay` (default) or `fake` (E2E only: in-memory gateway, see src/server/payments/fakeGateway.ts). */
   PAYMENT_GATEWAY: z.enum(["razorpay", "fake"]).default("razorpay"),
   /** `supabase` (default) or `fake` (E2E only: in-memory guest sign-in, no Supabase calls). */

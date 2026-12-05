@@ -1,0 +1,42 @@
+import { TicketFace } from "@/components/TicketCard";
+
+/**
+ * A glimpse of the ticket while the payment is being verified: the real card design, but the gate QR
+ * is a blurred placeholder behind a lock. No real ticket exists yet (tickets, and their QR tokens,
+ * are only created when an admin approves the payment), so there is nothing here anyone could scan.
+ */
+export function LockedTicketPreview({
+  count, eventName, shortDate,
+}: { count: number; eventName: string; shortDate: string }) {
+  return (
+    <div className="flex flex-col items-center">
+      <div className="relative" aria-label="Ticket preview, locked until payment is verified" role="img">
+        <div aria-hidden="true" style={{ filter: "saturate(0.75)" }}>
+          <TicketFace pending qr="/payment/locked-qr.svg" index={1} count={count} eventName={eventName} shortDate={shortDate} />
+        </div>
+        {/* Over the QR window: frosted glass and a lock, so only the card's top half reads clearly. */}
+        <div
+          aria-hidden="true"
+          className="absolute inset-x-0 bottom-0 flex flex-col items-center justify-center gap-2 rounded-b-[20px] text-center"
+          style={{
+            top: 196,
+            backdropFilter: "blur(9px)",
+            WebkitBackdropFilter: "blur(9px)",
+            background: "linear-gradient(180deg, rgba(11,16,32,0.15) 0%, rgba(11,16,32,0.7) 100%)",
+          }}
+        >
+          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#0B1020]/80 ring-1 ring-[#FDFBF4]/40">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#F9A90B" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="4" y="11" width="16" height="10" rx="2" />
+              <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+            </svg>
+          </span>
+          <span className="px-6 text-sm font-semibold text-[#FDFBF4]">Unlocks when your payment is verified</span>
+        </div>
+      </div>
+      {count > 1 && (
+        <p className="m-0 mt-10 text-sm text-[#E6E3DA]">{count} tickets · one QR code per person</p>
+      )}
+    </div>
+  );
+}

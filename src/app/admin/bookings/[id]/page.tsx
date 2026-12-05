@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { CancelBookingButton } from "@/components/CancelBookingButton";
+import { PaymentDecision } from "@/components/PaymentDecision";
 import { ResendTicketsButton } from "@/components/ResendTicketsButton";
 import { bookingStatusLabel } from "@/lib/bookingStatus";
 import { formatIst } from "@/lib/istTime";
@@ -43,6 +44,21 @@ export default async function AdminBookingDetail({ params }: PageProps<"/admin/b
         </dl>
       </section>
 
+      {b.upiRef && (
+        <section aria-labelledby="upi-h" className="space-y-3 o26-card p-4">
+          <h2 id="upi-h" className="font-display font-bold">UPI payment</h2>
+          <dl className="grid grid-cols-[6rem_1fr] gap-y-1 text-sm">
+            <dt className="text-muted">UTR</dt><dd className="select-all font-mono font-semibold">{b.upiRef}</dd>
+            <dt className="text-muted">Submitted</dt><dd>{b.paymentSubmittedAt ? formatIst(b.paymentSubmittedAt) : "-"}</dd>
+            <dt className="text-muted">Verified</dt><dd>{b.verifiedAt ? formatIst(b.verifiedAt) : "Not yet"}</dd>
+            {b.rejectionReason && <><dt className="text-muted">Reason</dt><dd>{b.rejectionReason}</dd></>}
+          </dl>
+          {b.status === "verifying" && (
+            <PaymentDecision bookingId={b.id} publicCode={b.publicCode} amount={formatInr(b.amountPaise)} utr={b.upiRef} />
+          )}
+        </section>
+      )}
+
       <section aria-labelledby="seats-h" className="space-y-3">
         <h2 id="seats-h" className="font-display text-lg font-bold">Tickets</h2>
         <div className="overflow-x-auto o26-card">
@@ -72,7 +88,7 @@ export default async function AdminBookingDetail({ params }: PageProps<"/admin/b
       <div className="flex flex-wrap items-start gap-6">
         <ResendTicketsButton bookingId={b.id} disabled={!resendable} />
         {(b.status === "paid" || b.status === "comp") && (
-          <CancelBookingButton bookingId={b.id} publicCode={b.publicCode} comp={b.status === "comp"} />
+          <CancelBookingButton bookingId={b.id} publicCode={b.publicCode} comp={b.status === "comp"} manualRefund={b.paidByUpi} />
         )}
       </div>
     </main>

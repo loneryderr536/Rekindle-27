@@ -1411,3 +1411,45 @@ html:has(#o26-root) body {
     transform: none;
   }
 }
+/* Floating "Book tickets" shortcut on the landing page (QuickBookButton). */
+#o26-root .o26-quickbook {
+  position: fixed;
+  right: max(18px, env(safe-area-inset-right));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  z-index: 45;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  height: 56px;
+  padding: 0 10px 0 22px;
+  border-radius: 28px;
+  background: #f9a90b;
+  color: #0b1020;
+  font-size: 18px;
+  font-weight: 600;
+  text-decoration: none;
+  box-shadow: 0 10px 30px rgba(11, 16, 32, 0.35), 0 0 0 3px rgba(253, 251, 244, 0.6);
+  animation: o26-quickbook-in 0.5s 0.4s both cubic-bezier(0.2, 0.9, 0.3, 1.2);
+  transition: transform 0.2s ease;
+}
+#o26-root .o26-quickbook:hover,
+#o26-root .o26-quickbook:focus-visible {
+  transform: translateY(-2px) scale(1.03);
+}
+#o26-root .o26-quickbook-price {
+  display: inline-flex;
+  align-items: center;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 19px;
+  background: #0b1020;
+  color: #fdfbf4;
+  font-size: 15px;
+}
+@keyframes o26-quickbook-in {
+  from { opacity: 0; transform: translateY(24px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #o26-root .o26-quickbook { animation: none; }
+}

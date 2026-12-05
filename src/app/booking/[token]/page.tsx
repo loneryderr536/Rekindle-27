@@ -1,12 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import QRCode from "qrcode";
 import { AutoRefresh } from "@/components/AutoRefresh";
+import { LockedTicketPreview } from "@/components/LockedTicketPreview";
+import { UpiPayPanel } from "@/components/UpiPayPanel";
 import { TicketSet } from "@/components/TicketCarousel";
 import { BrandPage, PageIntro } from "@/components/landing/BrandPage";
 import { bookingStatusLabel } from "@/lib/bookingStatus";
 import { EVENT } from "@/lib/event";
+import { env } from "@/lib/env";
 import { formatInr } from "@/lib/money";
+import { upiPayLink, VERIFY_WITHIN_HOURS } from "@/lib/upi";
 import { getBookingByAccessToken } from "@/server/tickets/loadBooking";
 import { ticketsVisible } from "@/server/tickets/visibility";
 import { postPaymentRedirect } from "./postPaymentRedirect";
@@ -15,6 +20,10 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Your booking", robots: { index: false } };
 
 const PENDING_REFRESH_MS = 5000;
+/** While an admin checks the bank, look for their decision every 30 s. */
+const VERIFYING_REFRESH_MS = 30_000;
+
+const dateTime = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
 
 export default async function BookingPage({
   params,
@@ -33,10 +42,18 @@ export default async function BookingPage({
   if (to) redirect(to);
 
   const showTickets = ticketsVisible(b.status);
+  const upi = env.PAYMENT_MODE === "upi";
+  // Manual UPI: an unpaid (or just-expired) booking is paid right here, by QR + UTR.
+  const payHere = upi && (b.status === "pending" || b.status === "expired");
+  const upiLink = payHere ? upiPayLink({ amountPaise: b.amountPaise, publicCode: b.publicCode }) : "";
+  const upiQr = payHere
+    ? await QRCode.toDataURL(upiLink, { errorCorrectionLevel: "M", margin: 1, width: 464, color: { dark: "#0B1020", light: "#FFFFFF" } })
+    : "";
 
   return (
-    <BrandPage dark={showTickets ? "ticket" : undefined}>
-      {b.status === "pending" && <AutoRefresh ms={PENDING_REFRESH_MS} />}
+    <BrandPage dark={showTickets || b.status === "verifying" ? "ticket" : undefined}>
+      {b.status === "pending" && !upi && <AutoRefresh ms={PENDING_REFRESH_MS} />}
+      {b.status === "verifying" && <AutoRefresh ms={VERIFYING_REFRESH_MS} />}
       <section className="mx-auto w-full max-w-xl px-6 pb-[clamp(56px,7vw,104px)] pt-[clamp(40px,6vw,72px)]">
         <PageIntro
           eyebrow={`ONE·26 · ${EVENT.name}`}
@@ -56,13 +73,54 @@ export default async function BookingPage({
           <span className="ml-auto font-semibold tabular-nums">{formatInr(b.amountPaise)}</span>
         </div>
 
-        {b.status === "pending" && (
+        {b.status === "pending" && upi && (
+          <p className="mt-4">
+            Your seats are on hold. Pay by UPI below, then enter your UTR number so we can verify the payment.
+          </p>
+        )}
+        {b.status === "verifying" && (
+          <div className="mt-4 space-y-2" aria-live="polite">
+            <p className="m-0">
+              <strong>Thank you! We&apos;ve received your payment details.</strong> Our team checks every UPI payment
+              against the bank statement by hand. This usually takes up to {VERIFY_WITHIN_HOURS} hours.
+            </p>
+            <p className="m-0 text-sm text-muted">
+              UTR <span className="font-semibold tabular-nums tracking-wider">{b.upiRef}</span>
+              {b.paymentSubmittedAt && <> · submitted {dateTime.format(b.paymentSubmittedAt)}</>}
+            </p>
+            <p className="m-0 text-sm text-muted">
+              Your seats are reserved meanwhile. Keep this page bookmarked: it updates by itself, and we&apos;ll email
+              your tickets to {b.email} the moment the payment is confirmed.
+            </p>
+          </div>
+        )}
+        {b.status === "rejected" && (
+          <div className="mt-4 space-y-2">
+            <p className="m-0">
+              <strong>We could not find this payment in our bank account</strong>, so no tickets were issued and the
+              seats were released.
+            </p>
+            {b.rejectionReason && <p className="m-0 text-sm">Reason from our team: <em>{b.rejectionReason}</em></p>}
+            <p className="m-0 text-sm text-muted">
+              If money left your account, reply to the email we sent to {b.email} with a screenshot of the payment
+              (UTR {b.upiRef ?? "—"}) and we&apos;ll sort it out. Otherwise you can{" "}
+              <Link href="/register" className="underline">book again</Link>.
+            </p>
+          </div>
+        )}
+        {b.status === "pending" && !upi && (
           <p className="mt-4" aria-live="polite">
             We&apos;re waiting for your bank to confirm the payment. This page updates on its own and your tickets
             appear here once it&apos;s confirmed.
           </p>
         )}
-        {b.status === "expired" && (
+        {b.status === "expired" && upi && (
+          <p className="mt-4">
+            Your seat hold ran out. <strong>Already paid?</strong> Enter your UTR below and we&apos;ll verify it. Not paid
+            yet? <Link href="/register" className="underline">Start a new booking</Link>.
+          </p>
+        )}
+        {b.status === "expired" && !upi && (
           <p className="mt-4">
             This booking expired before payment was completed. <Link href="/register" className="underline">Book again</Link>.
           </p>
@@ -88,7 +146,26 @@ export default async function BookingPage({
         )}
         </div>
 
-        {showTickets ? (
+        {payHere && (
+          <UpiPayPanel
+            accessToken={b.accessToken}
+            publicCode={b.publicCode}
+            amountPaise={b.amountPaise}
+            holdExpiresAt={b.status === "pending" ? b.holdExpiresAt.toISOString() : null}
+            qrDataUrl={upiQr}
+            upiLink={upiLink}
+          />
+        )}
+
+        {b.status === "verifying" ? (
+          <div className="relative mt-10">
+            <div className="relative mb-2 text-center">
+              <p className="m-0 text-sm text-[#E6E3DA]">A glimpse of your ticket</p>
+              <h2 className="font-display m-0 text-[28px] font-semibold">ONE·26 {EVENT.name}</h2>
+            </div>
+            <LockedTicketPreview count={b.seatCount} eventName={EVENT.name} shortDate={EVENT.shortDate} />
+          </div>
+        ) : payHere || b.status === "rejected" ? null : showTickets ? (
           <div className="relative mt-10">
             <div className="relative text-center">
               <p className="m-0 text-sm text-[#E6E3DA]">{EVENT.longDate}</p>

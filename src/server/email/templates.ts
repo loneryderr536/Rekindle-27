@@ -1,4 +1,5 @@
 import { env } from "@/lib/env";
+import { CONTACT } from "@/lib/event";
 import { formatInr } from "@/lib/money";
 import type { BookingWithTickets } from "@/server/tickets/loadBooking";
 
@@ -22,7 +23,8 @@ export function ticketsEmail(b: BookingWithTickets): { subject: string; html: st
   const count = b.tickets.length;
   const blocks = b.tickets
     .map((t, i) => {
-      const label = count > 1 ? `Ticket ${i + 1} of ${count}` : "General admission";
+      const pass = `${t.tierName} pass`;
+      const label = count > 1 ? `${pass} · Ticket ${i + 1} of ${count}` : pass;
       return `<div style="margin:16px 0">
 <p style="margin:0 0 4px"><strong>${escapeHtml(label)}</strong> &middot; ${formatInr(t.pricePaise)}</p>
 <img src="cid:${escapeHtml(ticketCid(t.seatLabel))}" alt="QR code for ${escapeHtml(label)}" width="200" height="200">
@@ -78,7 +80,7 @@ export function paymentRejectedEmail(
 <p>We could not confirm the UPI payment of ${formatInr(b.amountPaise)} for booking <strong>${escapeHtml(b.publicCode)}</strong>,
 so no tickets were issued and the seats have been released.</p>
 ${reason}
-<p>If money did leave your account, reply to this email with a screenshot of the payment and we will sort it out.
+<p>If money did leave your account, reply to this email with a screenshot of the payment, or call us on ${CONTACT.phoneDisplay}, and we will sort it out.
 Details: <a href="${escapeHtml(link)}">${escapeHtml(link)}</a></p>
 </body></html>`;
   return { subject: `Payment not received – ${b.publicCode}`, html };

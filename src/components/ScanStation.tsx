@@ -1,12 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { passLook } from "@/lib/passes";
 import { AdminLogout } from "@/components/AdminLogout";
 import { QrScanner } from "@/components/QrScanner";
 import { StaffBar } from "@/components/StaffBar";
 
 type Result =
-  | { result: "ok"; firstName: string }
+  | { result: "ok"; firstName: string; tierName?: string | null }
   | { result: "already"; checkedInAt: string; gate: string }
   | { result: "invalid" };
 
@@ -211,6 +212,19 @@ export function ScanStation() {
             <>
               <p className="font-display text-6xl font-bold">Valid</p>
               <p className="text-3xl">{flash.firstName}</p>
+              {flash.tierName && (() => {
+                const look = passLook(flash.tierName);
+                return (
+                  <p
+                    className={`mt-2 rounded-full px-6 py-2 font-display text-3xl font-bold uppercase tracking-wide ${
+                      look.style === "silver" ? "bg-gradient-to-r from-gray-300 via-white to-gray-300 text-gray-900" : "bg-white/15"
+                    }`}
+                  >
+                    {flash.tierName}
+                    {look.perk && <span className="block text-base normal-case tracking-normal">{look.perk}</span>}
+                  </p>
+                );
+              })()}
             </>
           ) : flash.result === "already" ? (
             <>

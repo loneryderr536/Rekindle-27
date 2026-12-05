@@ -33,7 +33,7 @@ function pgCode(e: unknown): string | undefined {
 
 /**
  * Makes sure all `seat_count` seats are held by this booking until `until`. Seats the booking lost
- * (its hold ran out and cleanup freed them) are replaced with free seats of the default tier, and
+ * (its hold ran out and cleanup freed them) are replaced with free seats of the same pass, and
  * booking_items are moved to the new seats at the price the guest was quoted. Returns false (and
  * changes nothing) when not enough seats are free.
  */
@@ -42,31 +42,37 @@ async function holdAllSeats(tx: Tx, b: LockedBooking, until: Date, now: Date): P
     SELECT id FROM seats WHERE booking_id = ${b.id} AND status = 'held' ORDER BY id FOR UPDATE`);
   const missing = b.seat_count - attached.length;
   if (missing > 0) {
-    const tier = await getDefaultTier(tx);
-    const { rows: picked } = await tx.execute<{ id: string }>(sql`
-      SELECT id FROM seats
-       WHERE tier_id = ${tier.id}
-         AND (status = 'available' OR (status = 'held' AND held_until <= ${now}))
-       ORDER BY section, row, number
-         FOR UPDATE SKIP LOCKED
-       LIMIT ${missing}`);
-    if (picked.length < missing) return false;
-
     const keep = sql.param(attached.map((s) => s.id));
-    // Items whose seat was lost, oldest first: each new seat takes over one of them (and its price).
-    const { rows: lost } = await tx.execute<{ id: string }>(sql`
-      SELECT id FROM booking_items
+    // Items whose seat was lost: each gets a new free seat of the same pass (tier), at the price the
+    // guest was quoted. A tier renamed since the hold falls back to the default tier.
+    const { rows: lost } = await tx.execute<{ id: string; tier_name: string }>(sql`
+      SELECT id, tier_name FROM booking_items
        WHERE booking_id = ${b.id} AND NOT (seat_id = ANY(${keep}::uuid[]))
        ORDER BY id`);
     if (lost.length !== missing) {
       throw new Error(`holdAllSeats: booking ${b.id} has ${lost.length} orphan items for ${missing} missing seats`);
     }
-    for (let i = 0; i < missing; i++) {
-      await tx.execute(sql`UPDATE booking_items SET seat_id = ${picked[i].id} WHERE id = ${lost[i].id}`);
+    const fallback = await getDefaultTier(tx);
+    const byTier = new Map<string, string[]>();
+    for (const item of lost) byTier.set(item.tier_name, [...(byTier.get(item.tier_name) ?? []), item.id]);
+    const moves: { itemId: string; seatId: string }[] = [];
+    for (const [tierName, itemIds] of byTier) {
+      const { rows: picked } = await tx.execute<{ id: string }>(sql`
+        SELECT s.id FROM seats s
+         WHERE s.tier_id = COALESCE((SELECT id FROM tiers WHERE name = ${tierName}), ${fallback.id})
+           AND (s.status = 'available' OR (s.status = 'held' AND s.held_until <= ${now}))
+         ORDER BY s.section, s.row, s.number
+           FOR UPDATE SKIP LOCKED
+         LIMIT ${itemIds.length}`);
+      if (picked.length < itemIds.length) return false;
+      itemIds.forEach((itemId, k) => moves.push({ itemId, seatId: picked[k].id }));
+    }
+    for (const m of moves) {
+      await tx.execute(sql`UPDATE booking_items SET seat_id = ${m.seatId} WHERE id = ${m.itemId}`);
     }
     await tx.execute(sql`
       UPDATE seats SET status = 'held', booking_id = ${b.id}
-       WHERE id = ANY(${sql.param(picked.map((s) => s.id))}::uuid[])`);
+       WHERE id = ANY(${sql.param(moves.map((m) => m.seatId))}::uuid[])`);
   }
   await tx.execute(sql`
     UPDATE seats SET held_until = ${until} WHERE booking_id = ${b.id} AND status = 'held'`);
@@ -201,6 +207,8 @@ export type QueueRow = {
   amountPaise: number; seatCount: number; upiRef: string | null; submittedAt: Date | null;
   /** Seats currently held for this booking; less than seatCount means approving needs free seats. */
   seatsHeld: number;
+  /** e.g. "1 × Silver, 2 × Regular". */
+  passes: string;
 };
 
 export type DecidedRow = QueueRow & {
@@ -210,6 +218,7 @@ export type DecidedRow = QueueRow & {
 type RawRow = {
   id: string; public_code: string; name: string; email: string; phone: string; amount_paise: number;
   seat_count: number; upi_ref: string | null; payment_submitted_at: Date | null; seats_held: number;
+  passes: string | null;
 };
 
 function toQueueRow(r: RawRow): QueueRow {
@@ -217,6 +226,7 @@ function toQueueRow(r: RawRow): QueueRow {
     id: r.id, publicCode: r.public_code, name: r.name, email: r.email, phone: r.phone,
     amountPaise: r.amount_paise, seatCount: r.seat_count, upiRef: r.upi_ref,
     submittedAt: r.payment_submitted_at ? new Date(r.payment_submitted_at) : null, seatsHeld: r.seats_held,
+    passes: r.passes ?? "",
   };
 }
 
@@ -225,7 +235,10 @@ export async function listPaymentQueue(): Promise<QueueRow[]> {
   const { rows } = await db.execute<RawRow>(sql`
     SELECT b.id, b.public_code, b.name, b.email, b.phone, b.amount_paise, b.seat_count, b.upi_ref,
            b.payment_submitted_at,
-           (SELECT count(*)::int FROM seats s WHERE s.booking_id = b.id AND s.status = 'held') AS seats_held
+           (SELECT count(*)::int FROM seats s WHERE s.booking_id = b.id AND s.status = 'held') AS seats_held,
+           (SELECT string_agg(x.n || ' × ' || x.tier_name, ', ' ORDER BY x.price DESC)
+              FROM (SELECT tier_name, count(*)::int AS n, max(price_paise) AS price
+                      FROM booking_items WHERE booking_id = b.id GROUP BY tier_name) x) AS passes
       FROM bookings b
      WHERE b.status = 'verifying'
      ORDER BY b.payment_submitted_at NULLS FIRST, b.id`);
@@ -238,7 +251,10 @@ export async function listRecentDecisions(limit = 30): Promise<DecidedRow[]> {
     status: "paid" | "rejected"; verified_at: Date | null; verified_by_email: string | null; rejection_reason: string | null;
   }>(sql`
     SELECT b.id, b.public_code, b.name, b.email, b.phone, b.amount_paise, b.seat_count, b.upi_ref,
-           b.payment_submitted_at, 0 AS seats_held, b.status, b.verified_at, b.rejection_reason,
+           b.payment_submitted_at, 0 AS seats_held, b.status,
+           (SELECT string_agg(x.n || ' × ' || x.tier_name, ', ' ORDER BY x.price DESC)
+              FROM (SELECT tier_name, count(*)::int AS n, max(price_paise) AS price
+                      FROM booking_items WHERE booking_id = b.id GROUP BY tier_name) x) AS passes, b.verified_at, b.rejection_reason,
            a.email AS verified_by_email
       FROM bookings b
       LEFT JOIN admin_users a ON a.id = b.verified_by

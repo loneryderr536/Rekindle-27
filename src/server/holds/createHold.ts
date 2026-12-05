@@ -15,7 +15,9 @@ export type CreateHoldInput = { name: string; email: string; phone: string; clie
   discountCode?: string; guestUserId?: string;
   /** Hold length; defaults to HOLD_MINUTES (manual UPI holds are longer). */
   holdMinutes?: number } & (
-    { seatIds: string[]; seatCount?: undefined } | { seatCount: number; seatIds?: undefined }
+    { seatIds: string[]; seatCount?: undefined; passes?: undefined }
+    /** `passes` (counts summing to seatCount) picks seats per tier; without it, all from the default tier. */
+    | { seatCount: number; seatIds?: undefined; passes?: { tierId: string; count: number }[] }
   );
 
 export type HoldResult = {
@@ -126,20 +128,39 @@ export async function createHold(input: CreateHoldInput, now: Date = new Date())
         }
         heldIds = held.map((s) => s.id);
       } else {
-        // The guest doesn't choose seats: lock the first `seatCount` available ones in the default
-        // tier. SKIP LOCKED means concurrent holds just get disjoint rows instead of deadlocking.
-        const tier = await getDefaultTier(tx);
-        const { rows: picked } = await tx.execute<{ id: string }>(sql`
-          SELECT id FROM seats
-           WHERE tier_id = ${tier.id}
-             AND (status = 'available' OR (status = 'held' AND held_until <= ${now}))
-           ORDER BY section, row, number
-             FOR UPDATE SKIP LOCKED
-           LIMIT ${input.seatCount}`);
-        if (picked.length < input.seatCount) {
-          throw new AppError("NOT_ENOUGH_SEATS", "Not enough seats are available", 409);
+        // The guest doesn't choose seats: lock the first N available ones of each pass they asked for
+        // (the default tier if they named none). SKIP LOCKED means concurrent holds just get disjoint
+        // rows instead of deadlocking. Tiers go in id order so two mixed holds lock alike.
+        const wanted = input.passes?.length
+          ? [...input.passes].sort((a, b) => a.tierId.localeCompare(b.tierId))
+          : [{ tierId: (await getDefaultTier(tx)).id, count: input.seatCount }];
+        if (wanted.reduce((n, p) => n + p.count, 0) !== input.seatCount) {
+          throw new AppError("VALIDATION", "Pass counts must add up to seatCount", 400);
         }
-        const ids = sql.param(picked.map((s) => s.id));
+        const pickedIds: string[] = [];
+        for (const w of wanted) {
+          const { rows: picked } = await tx.execute<{ id: string }>(sql`
+            SELECT id FROM seats
+             WHERE tier_id = ${w.tierId}
+               AND (status = 'available' OR (status = 'held' AND held_until <= ${now}))
+             ORDER BY section, row, number
+               FOR UPDATE SKIP LOCKED
+             LIMIT ${w.count}`);
+          if (picked.length < w.count) {
+            const [tier] = await tx.select({ name: tiers.name }).from(tiers).where(eq(tiers.id, w.tierId));
+            if (!tier) throw new AppError("INVALID_SEATS", "Unknown pass", 400);
+            throw new AppError(
+              "NOT_ENOUGH_SEATS",
+              picked.length === 0
+                ? `${tier.name} passes are sold out`
+                : `Only ${picked.length} ${tier.name} ${picked.length === 1 ? "pass is" : "passes are"} left`,
+              409,
+              { tierId: w.tierId, tierName: tier.name, available: picked.length },
+            );
+          }
+          pickedIds.push(...picked.map((p) => p.id));
+        }
+        const ids = sql.param(pickedIds);
         const { rows: held } = await tx.execute<{ id: string; tier_id: string }>(sql`
           UPDATE seats SET status = 'held', booking_id = ${booking.id}, held_until = ${holdExpiresAt}
            WHERE id = ANY(${ids}::uuid[])

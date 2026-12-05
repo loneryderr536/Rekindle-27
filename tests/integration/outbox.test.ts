@@ -161,3 +161,17 @@ test("lookup validates input and is rate limited to 20 per IP", async () => {
   expect(limited.status).toBe(429);
   expect((await limited.json()).error.code).toBe("RATE_LIMITED");
 });
+
+test("lookup by mobile number + code works in any common format; wrong number → 404", async () => {
+  const h = await paidBooking(1);
+  const b = (await loadBookingWithTickets(h.bookingId))!;
+  // guest.phone is +919876543210
+  for (const contact of ["9876543210", "98765 43210", "+91 98765 43210", "09876543210"]) {
+    const res = await lookup({ publicCode: b.publicCode, contact }, `8.8.8.${contact.length}`);
+    expect(res.status, contact).toBe(200);
+    expect(await res.json()).toEqual({ accessToken: b.accessToken });
+  }
+  expect((await lookup({ publicCode: b.publicCode, contact: "9876543211" })).status).toBe(404);
+  expect((await lookup({ publicCode: b.publicCode, contact: guest.email })).status).toBe(200);
+  expect((await lookup({ publicCode: b.publicCode })).status).toBe(400);
+});

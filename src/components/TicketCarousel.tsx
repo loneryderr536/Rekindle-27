@@ -3,7 +3,8 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { TicketCard, TicketDetails, TicketFace } from "@/components/TicketCard";
 
-type Ticket = { token: string; qr: string };
+/** `tierName` picks the ticket design (Silver or Regular) and is printed on it. */
+type Ticket = { token: string; qr: string; tierName: string };
 type Shared = {
   orderCode: string;
   holder: string;
@@ -93,7 +94,7 @@ function TicketRing({ tickets, ...shared }: { tickets: Ticket[] } & Shared) {
                   backfaceVisibility: "hidden",
                 }}
               >
-                <TicketFace qr={t.qr} index={i + 1} count={n} eventName={shared.eventName} shortDate={shared.shortDate} />
+                <TicketFace qr={t.qr} tierName={t.tierName} index={i + 1} count={n} eventName={shared.eventName} shortDate={shared.shortDate} />
               </div>
             );
           })}
@@ -123,7 +124,7 @@ function TicketRing({ tickets, ...shared }: { tickets: Ticket[] } & Shared) {
       </div>
 
       <div key={current.token} className="o26-ticket-in mt-8 flex w-full justify-center">
-        <TicketDetails qr={current.qr} index={active + 1} count={n} {...shared} />
+        <TicketDetails qr={current.qr} tierName={current.tierName} index={active + 1} count={n} {...shared} />
       </div>
     </section>
   );

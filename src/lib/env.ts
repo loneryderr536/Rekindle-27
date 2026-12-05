@@ -8,8 +8,16 @@ const envSchema = z.object({
   RAZORPAY_KEY_SECRET: secret,
   RAZORPAY_WEBHOOK_SECRET: secret,
   NEXT_PUBLIC_RAZORPAY_KEY_ID: secret,
-  RESEND_API_KEY: secret,
-  EMAIL_FROM: secret,
+  /** Resend (needs a verified domain to reach guests). Unused when the Gmail keys below are set. */
+  RESEND_API_KEY: z.string().optional(),
+  EMAIL_FROM: z.string().optional(),
+  /**
+   * Gmail sending, no domain needed: the Gmail address and a 16-character Google "app password"
+   * (Google Account → Security → 2-Step Verification → App passwords). When both are set, every
+   * email (tickets, payment notices) goes through Gmail instead of Resend.
+   */
+  GMAIL_USER: z.string().email().optional(),
+  GMAIL_APP_PASSWORD: z.string().optional(),
   TURNSTILE_SECRET: secret,
   NEXT_PUBLIC_TURNSTILE_SITE_KEY: secret,
   CRON_SECRET: secret,

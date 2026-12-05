@@ -1,7 +1,11 @@
 import { MAX_SEATS_PER_BOOKING } from "@/lib/constants";
+import type { PassPick } from "@/lib/passes";
 
-/** Who is booking and for how many people; entered on /register, used on /register/seats. */
-export type Attendee = { name: string; email: string; phone: string; participants: number };
+/**
+ * Who is booking and which passes; entered on /register, used on /register/seats. `participants` is
+ * the total; `passes` splits it by tier (absent on details saved before passes existed).
+ */
+export type Attendee = { name: string; email: string; phone: string; participants: number; passes?: PassPick[] };
 
 const KEY = "attendee";
 
@@ -38,7 +42,12 @@ export function parseAttendee(raw: string | null | undefined): Attendee | null {
     if (typeof v.name !== "string" || typeof v.email !== "string" || typeof v.phone !== "string") return null;
     const n = Number(v.participants);
     if (!Number.isInteger(n) || n < 1 || n > MAX_SEATS_PER_BOOKING) return null;
-    return { name: v.name, email: v.email, phone: v.phone, participants: n };
+    const passes = Array.isArray(v.passes)
+      ? v.passes.filter((p): p is PassPick =>
+        typeof p?.tierId === "string" && Number.isInteger(p?.count) && p.count > 0)
+      : undefined;
+    if (passes && passes.reduce((sum, p) => sum + p.count, 0) !== n) return null;
+    return { name: v.name, email: v.email, phone: v.phone, participants: n, ...(passes?.length ? { passes } : {}) };
   } catch {
     return null;
   }

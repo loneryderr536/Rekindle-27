@@ -67,7 +67,7 @@ export async function generateTicketPassPdf(token: string): Promise<Buffer | nul
     doc
       .fontSize(10).fillColor(MUTED).text("TICKET", doc.page.margins.left + 24, boxTop + 20)
       .fontSize(28).fillColor(INK).text(
-        b.tickets.length > 1 ? `${i + 1} of ${b.tickets.length}` : "General admission",
+        b.tickets.length > 1 ? `${t.tierName} · ${i + 1} of ${b.tickets.length}` : `${t.tierName} pass`,
         doc.page.margins.left + 24, boxTop + 34,
       )
       .fontSize(10).fillColor(MUTED).text("HOLDER", doc.page.margins.left + 24, boxTop + 104)
@@ -149,7 +149,7 @@ export async function generateInvoicePdf(token: string): Promise<Buffer | null> 
   b.tickets.forEach((t, i) => {
     doc
       .fontSize(11).fillColor(INK)
-      .text(count > 1 ? `Ticket ${i + 1} of ${count}` : "General admission", colItem, y)
+      .text(count > 1 ? `${t.tierName} · ticket ${i + 1} of ${count}` : `${t.tierName} pass`, colItem, y)
       .text(inrForPdf(t.pricePaise), colAmount, y, { width: right - colAmount, align: "right" });
     y += 20;
   });

@@ -4,6 +4,8 @@ export function holdErrorMessage(code: string, serverMessage: string): string {
     case "SEATS_TAKEN":
       return "Some seats were just taken — please pick again";
     case "NOT_ENOUGH_SEATS":
+      // The server names the pass that ran out ("Only 2 Silver passes are left").
+      if (/pass/i.test(serverMessage)) return `${serverMessage}. Change your passes and try again.`;
       return "Not enough seats are left for that many people. Try a smaller group.";
     case "ACTIVE_HOLD_EXISTS":
       return "You already have a booking in progress. Finish it or wait 10 minutes.";

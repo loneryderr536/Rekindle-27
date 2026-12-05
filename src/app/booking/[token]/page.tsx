@@ -6,9 +6,10 @@ import { AutoRefresh } from "@/components/AutoRefresh";
 import { LockedTicketPreview } from "@/components/LockedTicketPreview";
 import { UpiPayPanel } from "@/components/UpiPayPanel";
 import { TicketSet } from "@/components/TicketCarousel";
+import { TicketLandscape } from "@/components/TicketLandscape";
 import { BrandPage, PageIntro } from "@/components/landing/BrandPage";
 import { bookingStatusLabel } from "@/lib/bookingStatus";
-import { EVENT } from "@/lib/event";
+import { CONTACT, EVENT } from "@/lib/event";
 import { env } from "@/lib/env";
 import { formatInr } from "@/lib/money";
 import { upiPayLink, VERIFY_WITHIN_HOURS } from "@/lib/upi";
@@ -43,8 +44,10 @@ export default async function BookingPage({
 
   const showTickets = ticketsVisible(b.status);
   const upi = env.PAYMENT_MODE === "upi";
+  const hallLine = `${EVENT.venue} · ${EVENT.hall}`;
   // Manual UPI: an unpaid (or just-expired) booking is paid right here, by QR + UTR.
   const payHere = upi && (b.status === "pending" || b.status === "expired");
+  const wide = payHere || showTickets || b.status === "verifying";
   const upiLink = payHere ? upiPayLink({ amountPaise: b.amountPaise, publicCode: b.publicCode }) : "";
   const upiQr = payHere
     ? await QRCode.toDataURL(upiLink, { errorCorrectionLevel: "M", margin: 1, width: 464, color: { dark: "#0B1020", light: "#FFFFFF" } })
@@ -54,7 +57,8 @@ export default async function BookingPage({
     <BrandPage dark={showTickets || b.status === "verifying" ? "ticket" : undefined}>
       {b.status === "pending" && !upi && <AutoRefresh ms={PENDING_REFRESH_MS} />}
       {b.status === "verifying" && <AutoRefresh ms={VERIFYING_REFRESH_MS} />}
-      <section className="mx-auto w-full max-w-xl px-6 pb-[clamp(56px,7vw,104px)] pt-[clamp(40px,6vw,72px)]">
+      {/* Phones: one narrow column. Desktop: wider, so the pay steps sit side by side and tickets go landscape. */}
+      <section className={`mx-auto w-full max-w-xl px-6 pb-[clamp(56px,7vw,104px)] pt-[clamp(40px,6vw,72px)] ${wide ? "lg:max-w-6xl" : ""}`}>
         <PageIntro
           eyebrow={`ONE·26 · ${EVENT.name}`}
           title={<>Booking <span className="o26-hot">{b.publicCode}</span></>}
@@ -103,7 +107,9 @@ export default async function BookingPage({
             {b.rejectionReason && <p className="m-0 text-sm">Reason from our team: <em>{b.rejectionReason}</em></p>}
             <p className="m-0 text-sm text-muted">
               If money left your account, reply to the email we sent to {b.email} with a screenshot of the payment
-              (UTR {b.upiRef ?? "—"}) and we&apos;ll sort it out. Otherwise you can{" "}
+              (UTR {b.upiRef ?? "—"}), or call us on{" "}
+              <a href={`tel:${CONTACT.phone}`} className="underline">{CONTACT.phoneDisplay}</a>, and we&apos;ll sort it out.
+              Otherwise you can{" "}
               <Link href="/register" className="underline">book again</Link>.
             </p>
           </div>
@@ -146,6 +152,14 @@ export default async function BookingPage({
         )}
         </div>
 
+        {(payHere || b.status === "verifying" || showTickets) && (
+          <p className="o26-card mt-4 mb-0 px-6 py-4 text-sm">
+            <strong>Save your booking code: <span className="font-mono tracking-widest">{b.publicCode}</span>.</strong>{" "}
+            To open this page again, go to <Link href="/sign-in" className="underline">My bookings</Link> and enter
+            the code with your mobile number.
+          </p>
+        )}
+
         {payHere && (
           <UpiPayPanel
             accessToken={b.accessToken}
@@ -163,7 +177,31 @@ export default async function BookingPage({
               <p className="m-0 text-sm text-[#E6E3DA]">A glimpse of your ticket</p>
               <h2 className="font-display m-0 text-[28px] font-semibold">ONE·26 {EVENT.name}</h2>
             </div>
-            <LockedTicketPreview count={b.seatCount} eventName={EVENT.name} shortDate={EVENT.shortDate} />
+            <div className="lg:hidden">
+              <LockedTicketPreview tierNames={b.tickets.map((t) => t.tierName)} eventName={EVENT.name} shortDate={EVENT.shortDate} />
+            </div>
+            <div className="mt-6 hidden flex-col gap-10 lg:flex">
+              {/* One locked glimpse per pass type in the booking (not per seat), so it stays short. */}
+              {[...new Set(b.tickets.map((t) => t.tierName))].map((tierName) => (
+                <TicketLandscape
+                  key={tierName}
+                  locked
+                  qr=""
+                  tierName={tierName}
+                  index={b.tickets.findIndex((t) => t.tierName === tierName) + 1}
+                  count={b.tickets.length}
+                  eventName={EVENT.name}
+                  longDate={EVENT.longDate}
+                  hallLine={hallLine}
+                  gatesOpen={EVENT.gatesOpen}
+                  orderCode={b.publicCode}
+                  holder={b.name}
+                />
+              ))}
+              <p className="m-0 text-center text-sm text-[#E6E3DA]">
+                {b.tickets.length} {b.tickets.length === 1 ? "ticket" : "tickets"} in this booking · one QR code per person once verified
+              </p>
+            </div>
           </div>
         ) : payHere || b.status === "rejected" ? null : showTickets ? (
           <div className="relative mt-10">
@@ -171,18 +209,39 @@ export default async function BookingPage({
               <p className="m-0 text-sm text-[#E6E3DA]">{EVENT.longDate}</p>
               <h2 className="font-display m-0 text-[28px] font-semibold">ONE·26 {EVENT.name}</h2>
             </div>
+            <div className="lg:hidden">
             <TicketSet
               tickets={b.tickets.flatMap((t) =>
-                t.token ? [{ token: t.token, qr: `/api/tickets/qr/${t.token}` }] : [],
+                t.token ? [{ token: t.token, qr: `/api/tickets/qr/${t.token}`, tierName: t.tierName }] : [],
               )}
               orderCode={b.publicCode}
               holder={b.name}
               eventName={EVENT.name}
               shortDate={EVENT.shortDate}
               longDate={EVENT.longDate}
-              hallLine={`${EVENT.venue} · ${EVENT.hall}`}
+              hallLine={hallLine}
               gatesOpen={EVENT.gatesOpen}
             />
+            </div>
+            <div className="mt-8 hidden flex-col gap-12 lg:flex">
+              {b.tickets.map((t, i) =>
+                t.token ? (
+                  <TicketLandscape
+                    key={t.token}
+                    qr={`/api/tickets/qr/${t.token}`}
+                    tierName={t.tierName}
+                    index={i + 1}
+                    count={b.tickets.length}
+                    eventName={EVENT.name}
+                    longDate={EVENT.longDate}
+                    hallLine={hallLine}
+                    gatesOpen={EVENT.gatesOpen}
+                    orderCode={b.publicCode}
+                    holder={b.name}
+                  />
+                ) : null,
+              )}
+            </div>
           </div>
         ) : (
           <ul className="mt-6 space-y-5">
@@ -190,6 +249,7 @@ export default async function BookingPage({
               <li key={t.token ?? i} className="ticket-stub shadow-[0_20px_40px_rgba(11,16,32,0.08)]">
                 <div className="flex items-baseline gap-3 py-3">
                   <span className="font-display text-2xl font-semibold">Ticket {i + 1}</span>
+                  <span className="text-muted">{t.tierName}</span>
                   <span className="ml-auto tabular-nums">{formatInr(t.pricePaise)}</span>
                 </div>
               </li>

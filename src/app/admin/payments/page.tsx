@@ -75,7 +75,7 @@ export default async function PaymentsPage() {
                       {q.name} · <a className="underline" href={`tel:${q.phone}`}>{q.phone}</a> · {q.email}
                     </p>
                     <p className="m-0 text-sm text-muted">
-                      {q.seatCount} {q.seatCount === 1 ? "ticket" : "tickets"}
+                      {q.passes || `${q.seatCount} ${q.seatCount === 1 ? "ticket" : "tickets"}`}
                       {q.submittedAt && <> · submitted {dateTime.format(q.submittedAt)}</>}
                     </p>
                     {q.seatsHeld < q.seatCount && (

@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CheckoutForm, type CheckoutDetails } from "@/components/CheckoutForm";
+import { CheckoutForm, type CheckoutDetails, type CheckoutLine } from "@/components/CheckoutForm";
 import { PageIntro, RegisterSteps } from "@/components/landing/BrandPage";
 import { clearHoldToken, readHoldToken, saveHoldToken } from "@/lib/activeHold";
 import { clearAttendee, type Attendee } from "@/lib/attendee";
@@ -10,6 +10,7 @@ import { checkoutTimeoutSeconds, clockOffsetMs, formatCountdown, remainingMs } f
 import { EVENT } from "@/lib/event";
 import { holdErrorMessage } from "@/lib/holdErrors";
 import { formatInr } from "@/lib/money";
+import type { PassOption } from "@/lib/passes";
 import { savePendingPayment } from "@/lib/pendingPayment";
 import { openRazorpayCheckout, type CheckoutHandle } from "@/lib/razorpayCheckout";
 
@@ -32,11 +33,21 @@ type ApiError = { code: string; message: string };
 type Notice = { tone: "error" | "info"; text: string };
 
 /** `data` is null on a 304 (nothing changed since `etag`); the caller keeps its existing price. */
-async function fetchPricing(): Promise<{ pricePaise: number; dateHeader: string | null }> {
+async function fetchPricing(): Promise<{ pricePaise: number; tiers: PassOption[]; dateHeader: string | null }> {
   const res = await fetch("/api/pricing", { cache: "no-store" });
   if (!res.ok) throw new Error(`GET /api/pricing ${res.status}`);
-  const data = (await res.json()) as { pricePaise: number };
-  return { ...data, dateHeader: res.headers.get("date") };
+  const data = (await res.json()) as { pricePaise: number; tiers?: PassOption[] };
+  return { pricePaise: data.pricePaise, tiers: data.tiers ?? [], dateHeader: res.headers.get("date") };
+}
+
+/** The order as lines per pass; details saved before passes existed are one line at the default price. */
+function orderLines(attendee: Attendee, tiers: PassOption[], defaultPricePaise: number): CheckoutLine[] {
+  const lines = (attendee.passes ?? []).flatMap((p) => {
+    const t = tiers.find((x) => x.tierId === p.tierId);
+    return t ? [{ name: t.name, count: p.count, pricePaise: t.pricePaise }] : [];
+  });
+  if (lines.length > 0 && lines.reduce((n, l) => n + l.count, 0) === attendee.participants) return lines;
+  return [{ name: attendee.participants === 1 ? "Seat" : "Seats", count: attendee.participants, pricePaise: defaultPricePaise }];
 }
 
 /**
@@ -46,6 +57,7 @@ async function fetchPricing(): Promise<{ pricePaise: number; dateHeader: string 
 export function ConfirmAndPay({ attendee }: { attendee: Attendee | null }) {
   const router = useRouter();
   const [pricePaise, setPricePaise] = useState<number | null>(null);
+  const [tiers, setTiers] = useState<PassOption[]>([]);
   const [loadFailed, setLoadFailed] = useState(false);
   const [hold, setHold] = useState<Hold | null>(null);
   const [buyer, setBuyer] = useState<Omit<CheckoutDetails, "turnstileToken"> | null>(null);
@@ -63,8 +75,9 @@ export function ConfirmAndPay({ attendee }: { attendee: Attendee | null }) {
 
   useEffect(() => {
     let cancelled = false;
-    fetchPricing().then(({ pricePaise: p, dateHeader }) => {
+    fetchPricing().then(({ pricePaise: p, tiers: t, dateHeader }) => {
       if (cancelled) return;
+      setTiers(t);
       if (dateHeader) priceOffsetRef.current = clockOffsetMs(dateHeader, Date.now());
       setPricePaise(p);
       setLoadFailed(false);
@@ -229,7 +242,7 @@ export function ConfirmAndPay({ attendee }: { attendee: Attendee | null }) {
       res = await fetch("/api/holds", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ seatCount: attendee.participants, ...details }),
+        body: JSON.stringify({ seatCount: attendee.participants, passes: attendee.passes, ...details }),
       });
       sentAt = Date.now();
     } catch {
@@ -304,7 +317,7 @@ export function ConfirmAndPay({ attendee }: { attendee: Attendee | null }) {
         </div>
         {!hold && attendee && pricePaise !== null && (
           <div className="sheet mt-8 max-w-md rounded-[28px] bg-paper p-6 lg:mt-0 lg:max-w-lg lg:shrink-0 lg:p-8">
-            <CheckoutForm seatCount={attendee.participants} pricePaise={pricePaise} attendee={attendee} onSubmit={submitDetails} />
+            <CheckoutForm lines={orderLines(attendee, tiers, pricePaise)} attendee={attendee} onSubmit={submitDetails} />
           </div>
         )}
       </section>

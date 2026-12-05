@@ -9,9 +9,11 @@ import { loadTurnstile } from "@/lib/turnstile";
 
 export type CheckoutDetails = { name: string; email: string; phone: string; turnstileToken: string; discountCode?: string };
 
+/** One order line, e.g. 2 × Silver at ₹500. */
+export type CheckoutLine = { name: string; count: number; pricePaise: number };
+
 type Props = {
-  seatCount: number;
-  pricePaise: number;
+  lines: CheckoutLine[];
   /** Entered on /register; this form only confirms it. */
   attendee: Omit<Attendee, "participants">;
   onSubmit: (details: CheckoutDetails) => Promise<void>;
@@ -22,7 +24,7 @@ type Props = {
 const TEST_TOKEN = "test-pass";
 
 /** The last step before Razorpay: the attendee's details, the seat count and total, and the bot check. */
-export function CheckoutForm({ seatCount, pricePaise, attendee, onSubmit, onCancel }: Props) {
+export function CheckoutForm({ lines, attendee, onSubmit, onCancel }: Props) {
   const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? "";
   const testMode = siteKey === "test";
   const [token, setToken] = useState<string>(testMode ? TEST_TOKEN : "");
@@ -57,7 +59,7 @@ export function CheckoutForm({ seatCount, pricePaise, attendee, onSubmit, onCanc
     };
   }, [siteKey, testMode]);
 
-  const subtotal = seatCount * pricePaise;
+  const subtotal = lines.reduce((sum, l) => sum + l.count * l.pricePaise, 0);
   const discount = applied ? discountAmountPaise(subtotal, applied.percent) : 0;
   const total = subtotal - discount;
   const codePending = codeInput.trim() !== "" && !applied;
@@ -112,11 +114,13 @@ export function CheckoutForm({ seatCount, pricePaise, attendee, onSubmit, onCanc
   return (
     <form onSubmit={submit} className="checkout space-y-5">
       <ul className="ticket-stub divide-y divide-dashed divide-line" aria-label="Order summary">
-        <li className="flex items-center gap-3 py-2">
-          <span className="font-semibold">{seatCount === 1 ? "1 seat" : `${seatCount} seats`}</span>
-          <span className="text-muted">&times; {formatInr(pricePaise)}</span>
-          <span className="ml-auto tabular-nums">{formatInr(subtotal)}</span>
-        </li>
+        {lines.map((l) => (
+          <li key={l.name} className="flex items-center gap-3 py-2">
+            <span className="font-semibold">{l.count} &times; {l.name}</span>
+            <span className="text-muted">@ {formatInr(l.pricePaise)}</span>
+            <span className="ml-auto tabular-nums">{formatInr(l.count * l.pricePaise)}</span>
+          </li>
+        ))}
         {applied && (
           <li className="flex items-baseline justify-between py-2 text-sm">
             <span className="font-semibold">Discount ({applied.percent}% off)</span>

@@ -226,3 +226,47 @@ main > section.o26-navy:first-child {
   .ld-in { animation: none !important; opacity: 1 !important; }
 }
 .o26-loading-note { font-size: 14px; color: #c9ccd8; }
+
+/* /register, desktop: passes and steps fill the night panel beside the taller form. */
+.o26-reg-extra { display: none; }
+@media (min-width: 900px) {
+  .o26-reg-extra { display: flex; flex-direction: column; gap: 28px; margin-top: 10px; }
+}
+.o26-reg-passes { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; }
+.o26-reg-pass {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 18px 20px;
+  border-radius: 22px;
+  background: rgba(253, 251, 244, 0.1);
+  border: 1px solid rgba(253, 251, 244, 0.18);
+}
+.o26-reg-pass-silver {
+  background: linear-gradient(150deg, rgba(236, 240, 245, 0.32), rgba(140, 150, 166, 0.18) 55%, rgba(40, 48, 66, 0.25));
+  border-color: rgba(229, 231, 235, 0.55);
+  box-shadow: 0 0 24px rgba(229, 231, 235, 0.15);
+}
+.o26-reg-pass-name { font-size: 13px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: #f9a90b; }
+.o26-reg-pass-silver .o26-reg-pass-name { color: #e5e7eb; }
+.o26-reg-pass-price { font-size: 34px; font-weight: 600; line-height: 1.1; }
+.o26-reg-pass-perk { font-size: 14px; color: rgba(253, 251, 244, 0.8); }
+.o26-reg-steps { list-style: none; counter-reset: step; margin: 14px 0 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+.o26-reg-steps li { counter-increment: step; position: relative; padding-left: 46px; display: flex; flex-direction: column; gap: 2px; font-size: 15px; line-height: 1.45; }
+.o26-reg-steps li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  font-size: 15px;
+  background: #f9a90b;
+  color: #0b1020;
+}
+.o26-reg-steps strong { font-weight: 600; font-size: 16px; }
+.o26-reg-steps span { color: rgba(253, 251, 244, 0.78); }

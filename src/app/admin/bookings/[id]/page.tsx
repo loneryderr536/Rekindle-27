@@ -66,6 +66,7 @@ export default async function AdminBookingDetail({ params }: PageProps<"/admin/b
             <thead className="border-b border-line text-muted">
               <tr>
                 <th className="p-3">Ticket</th>
+                <th className="p-3">Pass</th>
                 <th className="p-3 text-right">Price</th>
                 <th className="p-3">Check-in</th>
                 <th className="p-3">Gate</th>
@@ -75,6 +76,7 @@ export default async function AdminBookingDetail({ params }: PageProps<"/admin/b
               {b.seats.map((s, i) => (
                 <tr key={s.label} className="border-b border-line last:border-0">
                   <th scope="row" className="p-3 font-semibold">{i + 1} of {b.seats.length}</th>
+                  <td className="p-3">{s.tierName}</td>
                   <td className="p-3 text-right tabular-nums">{formatInr(s.pricePaise)}</td>
                   <td className="p-3">{s.checkedInAt ? formatIst(s.checkedInAt) : "Not checked in"}</td>
                   <td className="p-3">{s.gate ?? "-"}</td>

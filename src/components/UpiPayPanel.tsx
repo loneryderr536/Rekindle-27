@@ -96,9 +96,9 @@ export function UpiPayPanel({ accessToken, publicCode, amountPaise, holdExpiresA
   }
 
   return (
-    <div className="mt-6 space-y-6">
-      {/* Step 1: pay */}
-      <div className="o26-card p-6">
+    <div className="mt-6 grid gap-6 lg:grid-cols-2 lg:items-start">
+      {/* Step 1: pay. On desktop the two steps sit side by side. */}
+      <div className="o26-card p-6 lg:p-8">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="font-display m-0 text-xl font-semibold">1 · Pay by UPI</h2>
           {holdExpiresAt && !expired && (
@@ -150,7 +150,7 @@ export function UpiPayPanel({ accessToken, publicCode, amountPaise, holdExpiresA
       </div>
 
       {/* Step 2: tell us the UTR */}
-      <form onSubmit={submit} className="o26-card space-y-4 p-6">
+      <form onSubmit={submit} className="o26-card space-y-4 p-6 lg:sticky lg:top-28 lg:p-8">
         <h2 className="font-display m-0 text-xl font-semibold">2 · Tell us you&apos;ve paid</h2>
         <p className="m-0 text-sm text-muted">
           After paying, open the payment in your UPI app and find the <strong>12-digit UTR / UPI reference number</strong>.
@@ -184,7 +184,7 @@ export function UpiPayPanel({ accessToken, publicCode, amountPaise, holdExpiresA
       </form>
 
       {!expired && (
-        <div className="text-center">
+        <div className="text-center lg:col-span-2">
           <button type="button" className="text-sm text-muted underline" disabled={releasing} onClick={() => void release()}>
             {releasing ? "Releasing…" : "I haven't paid — release my seats"}
           </button>

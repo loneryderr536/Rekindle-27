@@ -2,7 +2,8 @@ import { sql, type SQL } from "drizzle-orm";
 import { db } from "@/db/client";
 
 export type ScanResult =
-  | { result: "ok"; firstName: string }
+  /** `tierName` is the pass (e.g. "Silver"), so the volunteer can send Silver holders to the front. */
+  | { result: "ok"; firstName: string; tierName: string | null }
   | { result: "already"; checkedInAt: Date; gate: string }
   | { result: "invalid" };
 
@@ -12,7 +13,7 @@ export type ScanResult =
  * guest name for the green screen.
  */
 async function checkIn(match: SQL, adminUserId: string, gate: string): Promise<ScanResult | null> {
-  const { rows } = await db.execute<{ name: string }>(sql`
+  const { rows } = await db.execute<{ name: string; tier_name: string | null }>(sql`
     WITH u AS (
       UPDATE tickets t
          SET checked_in_at = now(), checked_in_by = ${adminUserId}, gate = ${gate}
@@ -21,16 +22,18 @@ async function checkIn(match: SQL, adminUserId: string, gate: string): Promise<S
          AND t.checked_in_at IS NULL
          AND b.id = t.booking_id
          AND b.status IN ('paid', 'comp')
-      RETURNING t.booking_id
+      RETURNING t.booking_id, t.seat_id
     )
-    SELECT b.name
+    SELECT b.name, bi.tier_name
       FROM u
-      JOIN bookings b ON b.id = u.booking_id`);
+      JOIN bookings b ON b.id = u.booking_id
+      LEFT JOIN booking_items bi ON bi.booking_id = u.booking_id AND bi.seat_id = u.seat_id`);
   const row = rows[0];
   if (!row) return null;
   return {
     result: "ok",
     firstName: row.name.trim().split(/\s+/)[0] ?? "",
+    tierName: row.tier_name,
   };
 }
 

@@ -38,7 +38,7 @@ async function paidBooking(ids: string[], who = guest) {
 test("first scan ok with first name", async () => {
   const b = await paidBooking([seatIds[0]]);
   const r = await scanTicket({ token: b.tickets[0].token, adminUserId: adminId, gate: "Gate A" });
-  expect(r).toEqual({ result: "ok", firstName: "Asha" });
+  expect(r).toMatchObject({ result: "ok", firstName: "Asha" });
   const [t] = await db.select().from(tickets).where(eq(tickets.id, b.tickets[0].id));
   expect(t.checkedInAt).toBeInstanceOf(Date);
   expect(t.checkedInBy).toBe(adminId);
@@ -127,7 +127,7 @@ test("POST /api/scan: scanner role scans a real payload", async () => {
   const b = await paidBooking([seatIds[0]]);
   const res = await scan(post("/api/scan", { payload: qrPayload(b.tickets[0].token), gate: " Gate A " }, await sessionCookie()));
   expect(res.status).toBe(200);
-  expect(await res.json()).toEqual({ result: "ok", firstName: "Asha" });
+  expect(await res.json()).toMatchObject({ result: "ok", firstName: "Asha" });
   const again = await scan(post("/api/scan", { payload: qrPayload(b.tickets[0].token), gate: "Gate A" }, await sessionCookie()));
   const body = await again.json();
   expect(body).toMatchObject({ result: "already", gate: "Gate A" });

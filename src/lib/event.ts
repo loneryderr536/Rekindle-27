@@ -15,10 +15,19 @@ export const EVENT = {
   /** One-line place for pages and the footer. */
   place: "St. Michael's Parish Hall, Vazhakkala",
   /** Per-person entry fee shown in copy; the charged price comes from the Tiers admin page. */
-  entryFee: "₹500",
+  entryFee: "from ₹300",
   gatesOpen: "5:30 pm",
   /** The organizer's own Google Maps link for the venue; the "Open in Google Maps" button uses it. */
   mapLink: "https://maps.app.goo.gl/CFf6ixnCfhpKEuNt6",
   /** What the embedded map searches for. Use "lat,lng" instead to pin the exact spot. */
   mapQuery: "St. Michael's Parish Hall, Vazhakkala",
+} as const;
+
+/** Organiser contact details, shown in the footer and wherever a guest may need help. */
+export const CONTACT = {
+  /** E.164, for tel: links. */
+  phone: "+917909191060",
+  phoneDisplay: "+91 79091 91060",
+  instagram: "https://www.instagram.com/christosmarthomachurch_kknd/",
+  instagramHandle: "@christosmarthomachurch_kknd",
 } as const;

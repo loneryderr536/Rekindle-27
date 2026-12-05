@@ -1,4 +1,5 @@
 import { TicketFace } from "@/components/TicketCard";
+import { describePicks } from "@/lib/passes";
 
 /**
  * A glimpse of the ticket while the payment is being verified: the real card design, but the gate QR
@@ -6,13 +7,15 @@ import { TicketFace } from "@/components/TicketCard";
  * are only created when an admin approves the payment), so there is nothing here anyone could scan.
  */
 export function LockedTicketPreview({
-  count, eventName, shortDate,
-}: { count: number; eventName: string; shortDate: string }) {
+  tierNames, eventName, shortDate,
+}: { tierNames: string[]; eventName: string; shortDate: string }) {
+  const count = tierNames.length;
+  const byPass = [...new Set(tierNames)].map((name) => ({ name, count: tierNames.filter((t) => t === name).length }));
   return (
     <div className="flex flex-col items-center">
       <div className="relative" aria-label="Ticket preview, locked until payment is verified" role="img">
         <div aria-hidden="true" style={{ filter: "saturate(0.75)" }}>
-          <TicketFace pending qr="/payment/locked-qr.svg" index={1} count={count} eventName={eventName} shortDate={shortDate} />
+          <TicketFace pending tierName={tierNames[0]} qr="/payment/locked-qr.svg" index={1} count={count} eventName={eventName} shortDate={shortDate} />
         </div>
         {/* Over the QR window: frosted glass and a lock, so only the card's top half reads clearly. */}
         <div
@@ -34,9 +37,9 @@ export function LockedTicketPreview({
           <span className="px-6 text-sm font-semibold text-[#FDFBF4]">Unlocks when your payment is verified</span>
         </div>
       </div>
-      {count > 1 && (
-        <p className="m-0 mt-10 text-sm text-[#E6E3DA]">{count} tickets · one QR code per person</p>
-      )}
+      <p className="m-0 mt-10 text-sm text-[#E6E3DA]">
+        {describePicks(byPass)}{count > 1 && " · one QR code per person"}
+      </p>
     </div>
   );
 }

@@ -1,14 +1,18 @@
 "use client";
 
 import { useState, type PointerEvent } from "react";
+import { passLook } from "@/lib/passes";
 
 type FaceProps = {
   qr: string; index: number; count: number; eventName: string; shortDate: string;
+  /** The ticket's pass (tier) name: "Silver" gets the brushed-silver card, anything else the flame card. */
+  tierName?: string;
   /** Payment not verified yet: amber "Pending" instead of the green "Active". */
   pending?: boolean;
 };
 type DetailsProps = {
   qr: string;
+  tierName?: string;
   index: number;
   count: number;
   orderCode: string;
@@ -20,11 +24,16 @@ type DetailsProps = {
 type Props = FaceProps & DetailsProps;
 
 const GLASS = "linear-gradient(160deg, rgba(255, 122, 46, 0.55) 0%, rgba(184, 50, 15, 0.45) 35%, rgba(10, 84, 112, 0.55) 100%)";
+/** Silver pass: cool brushed metal instead of the flame glass. */
+const SILVER_GLASS = "linear-gradient(160deg, rgba(236, 240, 245, 0.62) 0%, rgba(160, 170, 184, 0.5) 38%, rgba(92, 102, 120, 0.55) 70%, rgba(40, 48, 66, 0.65) 100%)";
+const SILVER_BRUSH = "repeating-linear-gradient(115deg, rgba(255, 255, 255, 0.06) 0 2px, rgba(255, 255, 255, 0) 2px 5px)";
 const NOTCH = "radial-gradient(circle at 0 204px, #0000 14px, #000 14.5px) left / 51% 100% no-repeat, radial-gradient(circle at 100% 204px, #0000 14px, #000 14.5px) right / 51% 100% no-repeat";
 const LOGO = "/landing/logo.png";
 
 /** The floating holographic card with its entry QR. */
-export function TicketFace({ qr, index, count, eventName, shortDate, pending = false }: FaceProps) {
+export function TicketFace({ qr, index, count, eventName, shortDate, pending = false, tierName = "" }: FaceProps) {
+  const look = passLook(tierName);
+  const silver = look.style === "silver";
   const [tilt, setTilt] = useState({ x: 0, y: 0 });
   const { x: tx, y: ty } = tilt;
 
@@ -38,14 +47,27 @@ export function TicketFace({ qr, index, count, eventName, shortDate, pending = f
 
   return (
     <div className="relative" style={{ width: 250, height: 390 }}>
-        <div aria-hidden="true" className="tk-shadow" style={{ position: "absolute", left: 30, right: 30, bottom: -26, height: 22, borderRadius: "50%", background: "radial-gradient(ellipse, rgba(255, 90, 20, 0.55), rgba(255, 90, 20, 0) 70%)" }} />
+        <div aria-hidden="true" className="tk-shadow" style={{ position: "absolute", left: 30, right: 30, bottom: -26, height: 22, borderRadius: "50%", background: silver ? "radial-gradient(ellipse, rgba(210, 218, 228, 0.55), rgba(210, 218, 228, 0) 70%)" : "radial-gradient(ellipse, rgba(255, 90, 20, 0.55), rgba(255, 90, 20, 0) 70%)" }} />
         <div className="tk-float" style={{ position: "absolute", inset: 0 }}>
           <div
             onPointerMove={onMove}
             onPointerLeave={() => setTilt({ x: 0, y: 0 })}
             style={{ position: "absolute", inset: 0, transition: "transform .25s ease-out", transform: `perspective(900px) rotateX(${(-ty * 12).toFixed(2)}deg) rotateY(${(tx * 14).toFixed(2)}deg)`, transformStyle: "preserve-3d" }}
           >
-            <div className="tk-card" style={{ position: "absolute", inset: 0, borderRadius: 20, overflow: "hidden", background: GLASS, backdropFilter: "blur(14px)", mask: NOTCH, WebkitMask: NOTCH }}>
+            <div className={`tk-card${silver ? " tk-card-silver" : ""}`} style={{ position: "absolute", inset: 0, borderRadius: 20, overflow: "hidden", background: silver ? `${SILVER_BRUSH}, ${SILVER_GLASS}` : GLASS, backdropFilter: "blur(14px)", mask: NOTCH, WebkitMask: NOTCH }}>
+              {tierName && (
+                <span
+                  style={{
+                    position: "absolute", top: 12, left: 12, zIndex: 1, padding: "3px 9px", borderRadius: 999,
+                    fontSize: 10, fontWeight: 700, letterSpacing: 1.4, textTransform: "uppercase",
+                    color: silver ? "#1F2937" : "#0B1020",
+                    background: silver ? "linear-gradient(100deg, #9CA3AF, #F3F4F6 45%, #D1D5DB 60%, #9CA3AF)" : "#F9A90B",
+                    boxShadow: silver ? "0 0 12px rgba(229, 231, 235, 0.55)" : "0 0 12px rgba(249, 169, 11, 0.45)",
+                  }}
+                >
+                  {tierName}
+                </span>
+              )}
               <div aria-hidden="true" style={{ position: "absolute", inset: 0, background: holo, mixBlendMode: "screen", opacity: 0.55, transition: "background .25s" }} />
               <div style={{ position: "relative", margin: "14px auto 0", width: 108, height: 123, transform: `translate(${(tx * 6).toFixed(1)}px, ${(ty * 5).toFixed(1)}px)`, transition: "transform .25s ease-out" }}>
                 {/* eslint-disable-next-line @next/next/no-img-element -- animated glow filter on a static brand asset */}
@@ -66,7 +88,7 @@ export function TicketFace({ qr, index, count, eventName, shortDate, pending = f
               <div aria-hidden="true" style={{ position: "relative", margin: "18px 18px 0", borderTop: "2px dashed rgba(253, 251, 244, 0.45)" }} />
               <div style={{ position: "relative", margin: "20px auto 0", width: 150, height: 150 }}>
                 <svg aria-hidden="true" viewBox="0 0 150 150" width="150" height="150" style={{ position: "absolute", inset: 0 }}>
-                  <path d="M2 26 V8 a6 6 0 0 1 6 -6 H26 M124 2 H142 a6 6 0 0 1 6 6 V26 M148 124 V142 a6 6 0 0 1 -6 6 H124 M26 148 H8 a6 6 0 0 1 -6 -6 V124" fill="none" stroke="#FDFBF4" strokeWidth="3.5" strokeLinecap="round" />
+                  <path d="M2 26 V8 a6 6 0 0 1 6 -6 H26 M124 2 H142 a6 6 0 0 1 6 6 V26 M148 124 V142 a6 6 0 0 1 -6 6 H124 M26 148 H8 a6 6 0 0 1 -6 -6 V124" fill="none" stroke={silver ? "#E5E7EB" : "#FDFBF4"} strokeWidth="3.5" strokeLinecap="round" />
                 </svg>
                 {/* eslint-disable-next-line @next/next/no-img-element -- data: URL generated on the server */}
                 <img src={qr} alt={count > 1 ? `QR code for ticket ${index} of ${count}` : "QR code for your ticket"} width={116} height={116} style={{ position: "absolute", left: 17, top: 17, width: 116, height: 116, padding: 6, boxSizing: "border-box", borderRadius: 8, background: "#FDFBF4", display: "block" }} />
@@ -81,13 +103,17 @@ export function TicketFace({ qr, index, count, eventName, shortDate, pending = f
 }
 
 /** Venue, order number and the QR download for one ticket (general admission: no seat assignment). */
-export function TicketDetails({ qr, index, count, orderCode, holder, longDate, hallLine, gatesOpen }: DetailsProps) {
+export function TicketDetails({ qr, index, count, orderCode, holder, longDate, hallLine, gatesOpen, tierName = "" }: DetailsProps) {
+  const look = passLook(tierName);
   const file = `${orderCode}-ticket-${index}`.replace(/[^A-Za-z0-9_-]+/g, "-");
   return (
       <div className="flex w-full max-w-[342px] flex-col items-center gap-2 rounded-[28px] border border-[#FDFBF4]/20 bg-[#0B1020]/55 px-5 py-3.5 text-center backdrop-blur-md">
         <div className="flex flex-col gap-0.5">
-          <span className="text-xs text-[#C9CCD8]">{count > 1 ? "Ticket" : "Admission"}</span>
-          <span className="font-display text-[21px] font-semibold text-[#F9A90B]">{count > 1 ? `${index} of ${count}` : "General"}</span>
+          <span className="text-xs text-[#C9CCD8]">{count > 1 ? `Ticket ${index} of ${count}` : "Admission"}</span>
+          <span className={`font-display text-[21px] font-semibold ${look.style === "silver" ? "text-[#E5E7EB]" : "text-[#F9A90B]"}`}>
+            {tierName ? `${tierName} pass` : count > 1 ? `${index} of ${count}` : "General"}
+          </span>
+          {look.perk && <span className="text-xs font-semibold text-[#D1D5DB]">★ {look.perk}</span>}
         </div>
         <div className="flex flex-col gap-0.5">
           <span className="text-xs text-[#C9CCD8]">{hallLine}</span>

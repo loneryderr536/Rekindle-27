@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { FlameLogo } from "@/components/landing/FlameLogo";
 import { LINKS } from "@/components/landing/links";
-import { EVENT } from "@/lib/event";
+import { CONTACT, EVENT } from "@/lib/event";
 
 function FlameIcon({ width = 14, height = 18, fill = "#FF4520" }: { width?: number; height?: number; fill?: string }) {
   return (
@@ -66,7 +66,7 @@ const PLAN = [
 
 const FAQ = [
   { q: "Who is ONE·26 for?", a: "It's planned with young people in mind, and everyone is welcome — friends, families and first-timers.", open: true },
-  { q: "Is there an entry fee?", a: `Yes. Entry is ${EVENT.entryFee} per person. Book on the Register page.` },
+  { q: "Is there an entry fee?", a: "Yes. There are two passes: Regular at ₹300 and Silver at ₹500, which gets you front seating. You can mix them in one booking on the Register page." },
   {
     q: "How do I pay?",
     a: "By UPI: scan the QR on your booking page with any UPI app, then enter the 12-digit UTR number. Our team checks every payment by hand, usually within 24 hours, and your ticket QR appears on the booking page and in your email as soon as it's confirmed.",
@@ -224,8 +224,10 @@ export function LandingFooter() {
           <Link href={LINKS.dates}>Key dates</Link>
           <Link href={LINKS.register}>Register</Link>
           <a href={LINKS.faq}>FAQ</a>
-          <span>[INSTAGRAM]</span>
-          <span>[CONTACT NUMBER]</span>
+          <a href={CONTACT.instagram} target="_blank" rel="noopener noreferrer" aria-label={`Instagram ${CONTACT.instagramHandle} (opens in a new tab)`}>
+            Instagram
+          </a>
+          <a href={`tel:${CONTACT.phone}`} aria-label={`Call us on ${CONTACT.phoneDisplay}`} title={CONTACT.phoneDisplay}>Contact number</a>
         </div>
       </div>
     </footer>

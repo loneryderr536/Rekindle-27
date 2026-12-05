@@ -354,3 +354,38 @@ body:has(.o26-dark) {
 
 /* */
 /* */
+
+/* Pass picker on /register (AttendeeForm): one card per pass, Silver gets a brushed-metal look. */
+.o26-pass {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 18px;
+  border-radius: 22px;
+  border: 1.5px solid var(--line, #e4dfd2);
+  background: #fdfbf4;
+}
+.o26-pass-silver {
+  border-color: transparent;
+  background:
+    linear-gradient(#fdfbf4, #fdfbf4) padding-box,
+    linear-gradient(135deg, #8e98a6, #f2f4f7 35%, #a7b0bc 55%, #ffffff 75%, #7d8794) border-box;
+  box-shadow: 0 10px 26px rgba(125, 135, 148, 0.25);
+}
+.o26-pass-soldout { opacity: 0.55; }
+.o26-pass-name {
+  margin: 0;
+  font-family: var(--font-display, inherit);
+  font-size: 20px;
+  font-weight: 600;
+}
+.o26-pass-silver .o26-pass-name {
+  background: linear-gradient(100deg, #4b5563, #9aa3af 45%, #374151);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.o26-pass-price { margin: 2px 0 0; font-weight: 600; }
+.o26-pass-price span { font-weight: 400; color: var(--muted, #6b6b6b); font-size: 14px; }
+.o26-pass-perk { margin: 4px 0 0; font-size: 14px; font-weight: 600; color: #52606d; }
+.o26-pass-left { margin: 4px 0 0; font-size: 13px; font-weight: 600; color: var(--danger, #c0392b); }

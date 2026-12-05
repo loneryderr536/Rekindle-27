@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { AdminLoginForm } from "@/components/AdminLoginForm";
+import { FindBookingForm } from "@/components/FindBookingForm";
 import { GuestSignIn } from "@/components/GuestSignIn";
 
 type Role = "guest" | "admin" | "scanner";
@@ -9,17 +10,17 @@ type Role = "guest" | "admin" | "scanner";
 const TABS: { role: Role; label: string }[] = [
   { role: "guest", label: "I'm attending" },
   { role: "admin", label: "Admin" },
-  { role: "scanner", label: "Gatekeeper" },
+  { role: "scanner", label: "Scanner" },
 ];
 
 const STAFF_COPY: Record<"admin" | "scanner", string> = {
   admin: "Box office and admin staff: sign in to reach the dashboard.",
-  scanner: "Gate staff: sign in to open the ticket scanner.",
+  scanner: "Volunteers at the entrance: sign in to open the ticket scanner.",
 };
 
 /**
  * One sign-in experience for every kind of visitor: a guest picking up their tickets, or staff
- * (admin/gatekeeper) reaching their own tools. The tab picked only changes what form is shown —
+ * (admin/scanner) reaching their own tools. The tab picked only changes what form is shown —
  * the account's real role (from the server) always decides where a staff sign-in lands.
  */
 export function RoleSignIn({ next, defaultRole = "guest", denied }: { next: string; defaultRole?: Role; denied?: boolean }) {
@@ -44,7 +45,17 @@ export function RoleSignIn({ next, defaultRole = "guest", denied }: { next: stri
       </div>
 
       {role === "guest" ? (
-        <GuestSignIn next={next} />
+        <div className="space-y-6">
+          {/* Works without any email: the booking code is on the booking page the guest landed on after paying. */}
+          <div className="space-y-3">
+            <p className="m-0 text-sm text-muted">Open your tickets with your booking code and mobile number.</p>
+            <FindBookingForm submitLabel="Open my tickets" />
+          </div>
+          <div className="flex items-center gap-3 text-xs font-semibold uppercase tracking-widest text-muted" aria-hidden="true">
+            <span className="h-px flex-1 bg-line" />or sign in to see all your bookings<span className="h-px flex-1 bg-line" />
+          </div>
+          <GuestSignIn next={next} />
+        </div>
       ) : (
         <div className="space-y-4">
           <p className="m-0 text-sm text-muted">{STAFF_COPY[role]}</p>

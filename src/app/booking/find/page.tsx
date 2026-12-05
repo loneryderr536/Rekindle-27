@@ -13,7 +13,7 @@ export default function FindBookingPage() {
           <PageIntro
             eyebrow="ONE·26 · Your tickets"
             title={<>Find your <span className="o26-hot">booking</span></>}
-            lead="Lost the email? Enter your booking code and email to see your tickets."
+            lead="Enter your booking code and the mobile number you booked with to see your tickets."
           />
         </div>
         <section className="o26-card min-w-0 flex-[1_1_380px] p-[clamp(22px,3vw,36px)]">

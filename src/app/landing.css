@@ -1421,7 +1421,7 @@ html:has(#o26-root) body {
   align-items: center;
   gap: 10px;
   height: 56px;
-  padding: 0 10px 0 22px;
+  padding: 0 24px 0 20px;
   border-radius: 28px;
   background: #f9a90b;
   color: #0b1020;
@@ -1435,16 +1435,6 @@ html:has(#o26-root) body {
 #o26-root .o26-quickbook:hover,
 #o26-root .o26-quickbook:focus-visible {
   transform: translateY(-2px) scale(1.03);
-}
-#o26-root .o26-quickbook-price {
-  display: inline-flex;
-  align-items: center;
-  height: 38px;
-  padding: 0 12px;
-  border-radius: 19px;
-  background: #0b1020;
-  color: #fdfbf4;
-  font-size: 15px;
 }
 @keyframes o26-quickbook-in {
   from { opacity: 0; transform: translateY(24px); }

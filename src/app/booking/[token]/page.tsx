@@ -7,6 +7,7 @@ import { LockedTicketPreview } from "@/components/LockedTicketPreview";
 import { UpiPayPanel } from "@/components/UpiPayPanel";
 import { TicketSet } from "@/components/TicketCarousel";
 import { TicketLandscape } from "@/components/TicketLandscape";
+import { TicketUnlockCelebration } from "@/components/TicketUnlockCelebration";
 import { BrandPage, PageIntro } from "@/components/landing/BrandPage";
 import { bookingStatusLabel } from "@/lib/bookingStatus";
 import { CONTACT, EVENT } from "@/lib/event";
@@ -57,13 +58,17 @@ export default async function BookingPage({
     <BrandPage dark={showTickets || b.status === "verifying" ? "ticket" : undefined}>
       {b.status === "pending" && !upi && <AutoRefresh ms={PENDING_REFRESH_MS} />}
       {b.status === "verifying" && <AutoRefresh ms={VERIFYING_REFRESH_MS} />}
+      {showTickets && <TicketUnlockCelebration publicCode={b.publicCode} />}
       {/* Phones: one narrow column. Desktop: wider, so the pay steps sit side by side and tickets go landscape. */}
-      <section className={`mx-auto w-full max-w-xl px-6 pb-[clamp(56px,7vw,104px)] pt-[clamp(40px,6vw,72px)] ${wide ? "lg:max-w-6xl" : ""}`}>
+      {/* Flex column so a confirmed booking can show its tickets first (order), right under the title. */}
+      <section className={`mx-auto flex w-full max-w-xl flex-col px-6 pb-[clamp(56px,7vw,104px)] pt-[clamp(40px,6vw,72px)] ${wide ? "lg:max-w-6xl" : ""}`}>
+        <div className="order-[-2]">
         <PageIntro
           eyebrow={`ONE·26 · ${EVENT.name}`}
           title={<>Booking <span className="o26-hot">{b.publicCode}</span></>}
           lead={`${EVENT.date}, ${EVENT.venue}`}
         />
+        </div>
         <div className="o26-card mt-8 p-6">
         <div className="flex flex-wrap items-center gap-3">
           <span
@@ -155,7 +160,7 @@ export default async function BookingPage({
         {(payHere || b.status === "verifying" || showTickets) && (
           <p className="o26-card mt-4 mb-0 px-6 py-4 text-sm">
             <strong>Save your booking code: <span className="font-mono tracking-widest">{b.publicCode}</span>.</strong>{" "}
-            To open this page again, go to <Link href="/sign-in" className="underline">My bookings</Link> and enter
+            To open this page again, go to <Link href="/sign-in" className="font-semibold text-inherit underline">My bookings</Link> and enter
             the code with your mobile number.
           </p>
         )}
@@ -204,7 +209,8 @@ export default async function BookingPage({
             </div>
           </div>
         ) : payHere || b.status === "rejected" ? null : showTickets ? (
-          <div className="relative mt-10">
+          // The tickets are the point of this page once confirmed: shown first, details underneath.
+          <div className="relative order-[-1] mt-8 mb-4">
             <div className="relative text-center">
               <p className="m-0 text-sm text-[#E6E3DA]">{EVENT.longDate}</p>
               <h2 className="font-display m-0 text-[28px] font-semibold">ONE·26 {EVENT.name}</h2>

@@ -389,3 +389,17 @@ body:has(.o26-dark) {
 .o26-pass-price span { font-weight: 400; color: var(--muted, #6b6b6b); font-size: 14px; }
 .o26-pass-perk { margin: 4px 0 0; font-size: 14px; font-weight: 600; color: #52606d; }
 .o26-pass-left { margin: 4px 0 0; font-size: 13px; font-weight: 600; color: var(--danger, #c0392b); }
+
+/*
+ * Phones: no white showing when a page is pulled past its top or bottom. The area behind the page
+ * is navy like the header and footer, and on every page except the home page's scroll story the
+ * pull (rubber-band bounce) itself is switched off. The story keeps its bounce: on iPhone,
+ * overscroll-behavior with its sticky stage can trap the finger (docs/MOBILE_SCROLL_BUGS_AND_LATENCY_REPORT.md).
+ */
+html {
+  background: #0b1020;
+}
+html:not(:has(#o26-stage)),
+html:not(:has(#o26-stage)) body {
+  overscroll-behavior-y: none;
+}

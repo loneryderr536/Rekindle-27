@@ -1,3 +1,4 @@
+import { ParticleFlow } from "@/components/ParticleFlow";
 import { passLook } from "@/lib/passes";
 
 type Props = {
@@ -81,27 +82,27 @@ export function TicketLandscape(p: Props) {
           {/* QR panel */}
           <div className="relative flex w-[300px] shrink-0 flex-col items-center justify-center gap-3 bg-[#FDFBF4] text-[#0B1020]">
             <span className="text-xs font-semibold uppercase tracking-[2px] text-[#6b6b6b]">Scan at the gate</span>
-            <div className="relative">
-              {/* eslint-disable-next-line @next/next/no-img-element -- server-rendered QR image */}
-              <img
-                src={p.locked ? "/payment/locked-qr.svg" : p.qr}
-                alt={p.locked ? "" : `QR code for ${label.toLowerCase()}`}
-                width={210}
-                height={210}
-                className="block rounded-xl"
-                style={p.locked ? { filter: "blur(7px)", opacity: 0.6 } : undefined}
-              />
-              {p.locked && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-center">
-                  <span className="flex h-14 w-14 items-center justify-center rounded-full bg-[#0B1020] ring-2 ring-[#F9A90B]">
+            {p.locked ? (
+              // No QR exists until the payment is verified: flowing grains hold its place behind a lock.
+              <div className="relative h-[210px] w-[210px] overflow-hidden rounded-xl ring-1 ring-[#0B1020]/10">
+                {/* A plain, blurred stand-in for the QR (nothing scannable), then the moving grains over it. */}
+                {/* eslint-disable-next-line @next/next/no-img-element -- decorative placeholder */}
+                <img src="/payment/locked-qr.svg" alt="" className="absolute inset-0 h-full w-full scale-110 opacity-25" style={{ filter: "blur(10px)" }} />
+                <div className="absolute inset-0 bg-[#FDFBF4]/55 backdrop-blur-md" />
+                <div className="absolute inset-0"><ParticleFlow /></div>
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-center text-[#0B1020]">
+                  <span className="flex h-14 w-14 items-center justify-center rounded-full bg-[#0B1020]/85 ring-2 ring-[#F9A90B]">
                     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#F9A90B" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                       <rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" />
                     </svg>
                   </span>
-                  <span className="px-4 text-sm font-semibold">Unlocks when your payment is verified</span>
+                  <span className="px-4 text-sm font-semibold [text-shadow:0_0_8px_#FDFBF4,0_0_2px_#FDFBF4]">Unlocks when your payment is verified</span>
                 </div>
-              )}
-            </div>
+              </div>
+            ) : (
+              // eslint-disable-next-line @next/next/no-img-element -- server-rendered QR image
+              <img src={p.qr} alt={`QR code for ${label.toLowerCase()}`} width={210} height={210} className="block rounded-xl" />
+            )}
             <span className="text-xs text-[#6b6b6b]">{p.locked ? "Pending verification" : "One person per QR"}</span>
           </div>
         </div>

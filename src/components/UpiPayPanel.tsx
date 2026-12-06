@@ -1,11 +1,20 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { clearHoldToken } from "@/lib/activeHold";
 import { formatCountdown } from "@/lib/countdown";
 import { formatInr } from "@/lib/money";
-import { isValidUtr, normalizeUtr, UPI_PAYEE, VERIFY_WITHIN_HOURS } from "@/lib/upi";
+import {
+  isValidUtr, normalizeUtr, UPI_APP_ORDER, UPI_PAYEE, upiAppLabel, upiAppLink, VERIFY_WITHIN_HOURS,
+} from "@/lib/upi";
+
+const noopSubscribe = () => () => {};
+/** iPhones/iPads need each app's own URL scheme; everything else gets Android intents. */
+const readPlatform = (): "android" | "ios" =>
+  /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)
+    ? "ios"
+    : "android";
 
 type Props = {
   accessToken: string;
@@ -24,6 +33,7 @@ type Props = {
  */
 export function UpiPayPanel({ accessToken, publicCode, amountPaise, holdExpiresAt, qrDataUrl, upiLink }: Props) {
   const router = useRouter();
+  const platform = useSyncExternalStore(noopSubscribe, readPlatform, () => "android" as const);
   const [now, setNow] = useState(() => Date.now());
   const [showBankQr, setShowBankQr] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -127,9 +137,18 @@ export function UpiPayPanel({ accessToken, publicCode, amountPaise, holdExpiresA
             <code className="rounded-lg bg-sand px-2 py-1 ring-1 ring-line">{UPI_PAYEE.vpa}</code>
             <button type="button" className="underline" onClick={() => void copyVpa()}>{copied ? "Copied" : "Copy UPI ID"}</button>
           </div>
-          {/* On a phone the QR can't scan itself: this opens the UPI app chooser directly. */}
-          <div className="sm:hidden">
-            <a href={upiLink} className="btn-primary">Open UPI app to pay</a>
+          {/* On a phone the QR can't scan itself: one button per app, because a plain upi:// link opens
+              whatever the phone's default UPI handler is (often WhatsApp). */}
+          <div className="w-full sm:hidden">
+            <p className="m-0 mb-2 text-center text-sm font-semibold">Pay on this phone with</p>
+            <div className="grid grid-cols-3 gap-2">
+              {UPI_APP_ORDER.map((app) => (
+                <a key={app} href={upiAppLink(app, upiLink, platform)} className="btn-primary !px-2 text-center text-sm">
+                  {upiAppLabel(app)}
+                </a>
+              ))}
+            </div>
+            <a href={upiLink} className="mt-2 block text-center text-sm underline">Other UPI app</a>
           </div>
           <p className="m-0 text-center text-xs text-muted">
             Please add <strong>{publicCode}</strong> in the payment note if your app asks.

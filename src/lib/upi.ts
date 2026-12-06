@@ -46,3 +46,31 @@ export function upiPayLink(p: { amountPaise: number; publicCode: string }): stri
   // URLSearchParams writes spaces as "+", which some UPI apps show literally; %20 is read by all.
   return `upi://pay?${params.toString().replace(/\+/g, "%20")}`;
 }
+
+export type UpiApp = "gpay" | "phonepe" | "paytm";
+
+/** Android package and iPhone URL scheme of each app we offer a direct button for. */
+const UPI_APPS: Record<UpiApp, { label: string; android: string; ios: string }> = {
+  gpay: { label: "GPay", android: "com.google.android.apps.nbu.paisa.user", ios: "gpay://upi/pay" },
+  phonepe: { label: "PhonePe", android: "com.phonepe.app", ios: "phonepe://pay" },
+  paytm: { label: "Paytm", android: "net.one97.paytm", ios: "paytmmp://pay" },
+};
+
+export const UPI_APP_ORDER: UpiApp[] = ["gpay", "phonepe", "paytm"];
+
+export function upiAppLabel(app: UpiApp): string {
+  return UPI_APPS[app].label;
+}
+
+/**
+ * A link that opens one particular UPI app with the payment filled in. A bare `upi://pay` link goes
+ * to whichever app the phone has as its UPI default, often WhatsApp; these name the app instead.
+ * Android: an intent with the app's package (falls back to the Play Store if it isn't installed).
+ * iPhone: the app's own URL scheme.
+ */
+export function upiAppLink(app: UpiApp, upiLink: string, platform: "android" | "ios"): string {
+  const query = upiLink.slice(upiLink.indexOf("?") + 1);
+  const a = UPI_APPS[app];
+  if (platform === "ios") return `${a.ios}?${query}`;
+  return `intent://pay?${query}#Intent;scheme=upi;package=${a.android};end`;
+}

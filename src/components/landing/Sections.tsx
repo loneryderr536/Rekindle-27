@@ -34,7 +34,7 @@ const STEPS: { bg: string; fg: string; icon: ReactNode; k: string; title: string
   },
   {
     bg: "#0A5470", fg: "#FDFBF4", k: "02 · THE WORD", title: "Scripture at the centre",
-    body: "A message to stir up the gift of God in you. [SPEAKER / MESSAGE]",
+    body: "A message to stir up the gift of God in you.",
     icon: strokeIcon("M2 5h6a4 4 0 0 1 4 4v11a3 3 0 0 0-3-3H2zM22 5h-6a4 4 0 0 0-4 4v11a3 3 0 0 1 3-3h7z"),
   },
   {
@@ -72,7 +72,6 @@ const FAQ = [
     a: "By UPI: scan the QR on your booking page with any UPI app, then enter the 12-digit UTR number. Our team checks every payment by hand, usually within 24 hours, and your ticket QR appears on the booking page and in your email as soon as it's confirmed.",
   },
   { q: "Can I bring friends?", a: "Yes — add them when you register and we'll keep your seats together." },
-  { q: "Where do I park?", a: "[PARKING INFO]" },
 ];
 
 export function RekindleSection() {

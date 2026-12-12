@@ -4,6 +4,7 @@ import { QuickBookButton } from "@/components/landing/QuickBookButton";
 import { RevealFallback } from "@/components/landing/RevealFallback";
 import { AboutSection, FaqSection, LandingFooter, PlanSection, RekindleSection } from "@/components/landing/Sections";
 import { Stats } from "@/components/landing/Stats";
+import { INTRO_SEEN_SCRIPT } from "@/components/landing/introSeen";
 import { StoryIntro } from "@/components/landing/StoryIntro";
 import { countSeats } from "@/server/seats/countSeats";
 
@@ -30,6 +31,8 @@ export default async function Home() {
   const days = daysToGo();
   return (
     <div id="o26-root">
+      {/* Before anything paints: a returning visitor skips the intro (see StoryIntro). */}
+      <script dangerouslySetInnerHTML={{ __html: INTRO_SEEN_SCRIPT }} />
       <div className="o26-glass" aria-hidden="true" />
       <LandingHeader />
       <main>

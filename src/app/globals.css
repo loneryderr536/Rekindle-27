@@ -83,7 +83,8 @@ body {
   font-weight: 600;
   font-size: 0.875rem;
 }
-.field input {
+.field input,
+.field select {
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
@@ -93,7 +94,8 @@ body {
   background: #fff;
   font-size: 1rem;
 }
-.field input:focus-visible {
+.field input:focus-visible,
+.field select:focus-visible {
   outline-offset: 0;
 }
 .field small {
@@ -392,14 +394,12 @@ body:has(.o26-dark) {
 
 /*
  * Phones: no white showing when a page is pulled past its top or bottom. The area behind the page
- * is navy like the header and footer, and on every page except the home page's scroll story the
- * pull (rubber-band bounce) itself is switched off. The story keeps its bounce: on iPhone,
- * overscroll-behavior with its sticky stage can trap the finger (docs/MOBILE_SCROLL_BUGS_AND_LATENCY_REPORT.md).
+ * is navy like the header and footer, and the pull (rubber-band bounce) itself is switched off.
  */
 html {
   background: #0b1020;
 }
-html:not(:has(#o26-stage)),
-html:not(:has(#o26-stage)) body {
+html,
+body {
   overscroll-behavior-y: none;
 }

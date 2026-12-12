@@ -1,10 +1,12 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
-export function AdminLoginForm({ denied }: { denied: boolean }) {
-  const router = useRouter();
+/**
+ * Staff email + password sign-in. `portal` is the page it sits on: the admin dashboard sign-in sends
+ * each account to its own tools, the gate scanner sign-in always opens the scanner.
+ */
+export function AdminLoginForm({ denied, portal }: { denied: boolean; portal: "admin" | "scanner" }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(denied ? "Your account can't open that page." : null);
 
@@ -21,7 +23,9 @@ export function AdminLoginForm({ denied }: { denied: boolean }) {
       });
       if (res.ok) {
         const { role } = (await res.json()) as { role: "admin" | "scanner" };
-        router.push(role === "admin" ? "/admin" : "/scan");
+        // A full page load, not router.push: the sign-in page shares the /admin layout, and a client-side
+        // move would keep its signed-out header instead of the admin nav.
+        window.location.assign(portal === "admin" && role === "admin" ? "/admin" : "/scan");
         return;
       }
       setError(

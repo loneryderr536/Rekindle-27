@@ -27,10 +27,10 @@ export default async function PaymentsPage() {
   const overdue = queue.filter((q) => age(q.submittedAt, now).overdue).length;
 
   return (
-    <main className="mx-auto w-full max-w-5xl space-y-8 px-4 py-8">
+    <main className="o26-admin-page space-y-8">
       <AutoRefresh ms={60_000} />
       <header className="space-y-2">
-        <h1 className="font-display text-3xl font-bold text-plum">Payment verification</h1>
+        <h1 className="font-display text-4xl font-bold text-plum">Payment verification</h1>
         <p className="text-sm text-muted">
           Guests paid {UPI_PAYEE.name} ({UPI_PAYEE.vpa}) by UPI and typed in their UTR. Open the bank statement,
           find each UTR, check the amount, then mark it received or not received. Oldest first.
@@ -53,7 +53,7 @@ export default async function PaymentsPage() {
       </section>
 
       <section aria-labelledby="queue-h" className="space-y-3">
-        <h2 id="queue-h" className="font-display text-lg font-bold">To verify</h2>
+        <h2 id="queue-h" className="font-display text-2xl font-bold">To verify</h2>
         {queue.length === 0 ? (
           <p className="o26-card p-6 text-muted">Nothing to verify. New submissions appear here automatically.</p>
         ) : (
@@ -96,7 +96,7 @@ export default async function PaymentsPage() {
       </section>
 
       <section aria-labelledby="recent-h" className="space-y-3">
-        <h2 id="recent-h" className="font-display text-lg font-bold">Recent decisions</h2>
+        <h2 id="recent-h" className="font-display text-2xl font-bold">Recent decisions</h2>
         <div className="o26-card overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-line text-muted">

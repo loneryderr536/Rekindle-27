@@ -23,10 +23,10 @@ export async function requireRole(req: Request, roles: AdminRole[]): Promise<Ses
 }
 
 /** Guard for server components: redirects instead of throwing. */
-export async function requireAdminPage(roles: AdminRole[]): Promise<SessionInfo> {
+export async function requireAdminPage(roles: AdminRole[], loginPath = "/admin/login"): Promise<SessionInfo> {
   const jar = await cookies();
   const session = await getSession(jar.get(SESSION_COOKIE)?.value ?? "");
-  if (!session) redirect("/admin/login");
-  if (!roles.includes(session.role)) redirect("/admin/login?denied=1");
+  if (!session) redirect(loginPath);
+  if (!roles.includes(session.role)) redirect(`${loginPath}?denied=1`);
   return session;
 }

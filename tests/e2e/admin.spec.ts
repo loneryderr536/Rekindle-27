@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
-import { ADMIN, login, SCANNER, seatButton, startBooking } from "./helpers";
+import { ADMIN, login, SCANNER, seatButton } from "./helpers";
 
-test("admin blocks seat; public map shows it unavailable", async ({ browser, baseURL }) => {
+test("admin blocks a seat; guests have one fewer pass to buy", async ({ browser, baseURL }) => {
   const adminCtx = await browser.newContext({ baseURL });
   const admin = await adminCtx.newPage();
 
@@ -11,20 +11,19 @@ test("admin blocks seat; public map shows it unavailable", async ({ browser, bas
   await admin.getByRole("button", { name: "Sign in" }).click();
   await admin.waitForURL(/\/admin$/);
 
+  const pricing = (await (await admin.request.get("/api/pricing")).json()) as { tiers: { name: string; available: number }[] };
+  const before = pricing.tiers.find((t) => t.name === "Silver")!.available;
+
   await admin.goto("/admin/seats");
   await seatButton(admin, "S-A-1", "Silver").click();
   await admin.getByRole("button", { name: "Block", exact: true }).click();
   await expect(admin.getByRole("status").filter({ hasText: "Blocked 1" })).toBeVisible();
 
-  // A guest with no session sees it greyed out and cannot pick it.
+  // Guests don't pick seats, so the block shows up as one fewer Silver pass on sale.
   const guestCtx = await browser.newContext({ baseURL });
   const guest = await guestCtx.newPage();
-  await startBooking(guest, { name: "Guest Viewer", email: "viewer.e2e@example.com", phone: "9876543219" }, 1);
-  const seat = seatButton(guest, "S-A-1", "Silver", "blocked");
-  await expect(seat).toBeVisible();
-  await expect(seat).toHaveAttribute("aria-disabled", "true");
-  await seat.click({ force: true });
-  await expect(guest.getByText("Picked 0 of 1")).toBeVisible();
+  await guest.goto("/register");
+  await expect(guest.getByText(`Only ${before - 1} left`)).toBeVisible();
 
   await guestCtx.close();
   await adminCtx.close();

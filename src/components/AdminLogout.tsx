@@ -1,12 +1,10 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-
-export function AdminLogout() {
-  const router = useRouter();
+export function AdminLogout({ to = "/admin/login" }: { to?: string }) {
   async function logout() {
     await fetch("/api/admin/logout", { method: "POST" }).catch(() => undefined);
-    router.push("/admin/login");
+    // Full page load so the shared /admin layout drops the admin nav.
+    window.location.assign(to);
   }
   return (
     <button type="button" className="o26-hlink" onClick={logout}>

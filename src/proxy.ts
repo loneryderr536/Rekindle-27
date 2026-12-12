@@ -10,10 +10,12 @@ import { guestGate } from "@/server/guestAuth/guestGate";
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
 
-  if (pathname.startsWith("/admin") || pathname === "/scan") {
-    if (pathname === "/admin/login") return NextResponse.next();
+  // Admin and the gate scanner are separate staff areas, each with its own sign-in page.
+  const staffLogin = pathname.startsWith("/admin") ? "/admin/login" : pathname.startsWith("/scan") ? "/scan/login" : null;
+  if (staffLogin) {
+    if (pathname === staffLogin) return NextResponse.next();
     if (!request.cookies.has("admin_session")) {
-      return NextResponse.redirect(new URL("/admin/login", request.url));
+      return NextResponse.redirect(new URL(staffLogin, request.url));
     }
     return NextResponse.next();
   }
@@ -58,5 +60,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/admin/:path*", "/scan", "/register/:path*", "/my-bookings", "/booking/:path*", "/sign-in", "/auth/:path*"],
+  matcher: ["/admin/:path*", "/scan", "/scan/:path*", "/register/:path*", "/my-bookings", "/booking/:path*", "/sign-in", "/auth/:path*"],
 };

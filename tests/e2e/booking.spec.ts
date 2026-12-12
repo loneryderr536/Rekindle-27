@@ -1,34 +1,55 @@
 import { expect, test } from "@playwright/test";
-import { confirmAndPay, login, query, SCANNER, seatButton, startBooking, stubRazorpay } from "./helpers";
+import { ADMIN, confirmAndPay, login, query, SCANNER, startBooking } from "./helpers";
 
-test("guest books 2 seats, pays, sees QR, gate scan green then red", async ({ browser, baseURL }) => {
+const UTR = "412345678901";
+
+test("guest books 2 passes, pays by UPI, admin approves, gate scan green then red", async ({ browser, baseURL }) => {
   const guestCtx = await browser.newContext({ baseURL });
-  await stubRazorpay(guestCtx, { pay: true, baseURL: baseURL! });
   const page = await guestCtx.newPage();
 
-  await startBooking(page, { name: "Asha Rao", email: "asha.e2e@example.com", phone: "9876543210" }, 2);
-  await expect(page.getByText("Picked 0 of 2")).toBeVisible();
-  await seatButton(page, "G-A-1", "Gold").click();
-  await expect(page.getByRole("button", { name: "Continue" })).toBeDisabled();
-  await seatButton(page, "G-A-2", "Gold").click();
-  // Two participants means two seats: a third pick is refused.
-  await seatButton(page, "G-A-3", "Gold").click();
-  await expect(page.getByText(/You're booking 2 seats/)).toBeVisible();
-  await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.getByTestId("checkout-total")).toContainText("3,000");
-  await expect(page.getByRole("dialog").getByText("asha.e2e@example.com")).toBeVisible();
+  await startBooking(page, { name: "Asha Rao", email: "asha.e2e@example.com", phone: "9876543210" }, { Silver: 1, Regular: 1 });
+  const order = page.getByRole("list", { name: "Order summary" });
+  await expect(order).toContainText("1 × Silver");
+  await expect(order).toContainText("1 × Regular");
+  await expect(page.getByTestId("checkout-total")).toContainText("800");
+  await expect(page.getByText("asha.e2e@example.com")).toBeVisible();
   await confirmAndPay(page);
 
-  // Stubbed Checkout pays at once; the app verifies the signature, opens the booking page, and the signed-in owner lands on My bookings.
-  await page.waitForURL(/\/my-bookings\?new=[^&]+$/, { timeout: 30_000 });
-  const code = new URL(page.url()).searchParams.get("new")!;
-  expect(code).not.toBe("");
-  const card = page.locator('li[aria-current="true"]');
-  await expect(card).toContainText(code);
-  await expect(card.getByText("Just booked")).toBeVisible();
-  await expect(card.getByText("Confirmed", { exact: true })).toBeVisible({ timeout: 30_000 });
-  await card.getByRole("link", { name: "View tickets" }).click();
-  await expect(page.getByRole("img", { name: /^QR code for seat / })).toHaveCount(2);
+  // The hold opens the booking page, which takes the payment: QR, then the UTR.
+  await page.waitForURL(/\/booking\/[^/]+$/);
+  await expect(page.getByText(/Seats held for/)).toBeVisible();
+  await expect(page.getByRole("img", { name: /^UPI QR code to pay .*800/ })).toBeVisible();
+  const submit = page.getByRole("button", { name: "Submit for verification" });
+  await page.getByLabel("UTR / UPI reference number").fill("12345");
+  await expect(submit).toBeDisabled();
+  await page.getByLabel(/^I have paid/).check();
+  await submit.click();
+  await expect(page.getByText(/The UTR is the 12-digit number/)).toBeVisible();
+  await page.getByLabel("UTR / UPI reference number").fill(UTR);
+  await submit.click();
+  await expect(page.getByText(/We've received your payment details/)).toBeVisible();
+  await expect(page.getByRole("img", { name: /^QR code for / })).toHaveCount(0);
+
+  const [{ public_code: code }] = await query<{ public_code: string }>(
+    "SELECT public_code FROM bookings WHERE upi_ref = $1 AND status = 'verifying'",
+    [UTR],
+  );
+
+  // An admin finds the UTR in the bank statement and approves it.
+  const adminCtx = await browser.newContext({ baseURL });
+  const admin = await adminCtx.newPage();
+  await login(admin, ADMIN, baseURL!);
+  await admin.goto("/admin/payments");
+  const row = admin.getByRole("listitem").filter({ hasText: code });
+  await expect(row).toContainText(UTR);
+  admin.once("dialog", (d) => void d.accept());
+  await row.getByRole("button", { name: /Received$/ }).first().click();
+  await expect(admin.getByRole("row").filter({ hasText: code })).toContainText("Received");
+  await adminCtx.close();
+
+  // The guest's page now has one gate QR per person.
+  await page.reload();
+  await expect(page.getByRole("img", { name: /^QR code for / })).toHaveCount(2);
 
   // The tickets email is queued (the running app cannot reach a real mail provider; its content is covered by integration tests).
   const outbox = await query<{ kind: string }>(
@@ -46,10 +67,10 @@ test("guest books 2 seats, pays, sees QR, gate scan green then red", async ({ br
   await gate.getByLabel("Booking code or phone").fill(code);
   await gate.getByRole("button", { name: "Search" }).click();
   await gate.getByRole("button", { name: "Check in" }).first().click();
-  const flash = gate.getByRole("alert").filter({ hasText: "Gold" });
+  const flash = gate.getByRole("alert").filter({ hasText: "Valid" });
   await expect(flash).toBeVisible();
   await expect(flash).toHaveClass(/bg-green-700/);
-  await expect(flash).toContainText(/G-A-[12]/);
+  await expect(flash).toContainText(/Silver|Regular/);
   await expect(flash).toContainText("Asha");
 
   const [ticket] = await query<{ token: string }>(
@@ -67,38 +88,30 @@ test("guest books 2 seats, pays, sees QR, gate scan green then red", async ({ br
   await guestCtx.close();
 });
 
-test("two browsers race for the same seat: one succeeds, other sees 'seat just taken'", async ({ browser, baseURL }) => {
-  const SEAT = "G-A-5";
-
+test("two browsers race for the last passes: one holds them, the other is told they sold out", async ({ browser, baseURL }) => {
   const ctxA = await browser.newContext({ baseURL });
-  await stubRazorpay(ctxA, { pay: false, baseURL: baseURL! }); // A holds the seat and leaves Checkout open
   const a = await ctxA.newPage();
-
   const ctxB = await browser.newContext({ baseURL });
-  await stubRazorpay(ctxB, { pay: false, baseURL: baseURL! });
   const b = await ctxB.newPage();
-  // Freeze B's seat map as it is now, so B still offers the seat after A has taken it.
-  const snapshot = await (await b.request.get("/api/seats")).text();
-  await b.route("**/api/seats", (route) => route.fulfill({ contentType: "application/json", body: snapshot }));
 
-  await startBooking(a, { name: "Racer One", email: "racer1.e2e@example.com", phone: "9876543211" }, 1);
-  await startBooking(b, { name: "Racer Two", email: "racer2.e2e@example.com", phone: "9876543212" }, 1);
-  for (const p of [a, b]) {
-    await seatButton(p, SEAT, "Gold").click();
-    await p.getByRole("button", { name: "Continue" }).click();
-  }
+  // Both ask for every Regular pass left, and both reach the confirm step while they are still on sale.
+  const pricing = (await (await a.request.get("/api/pricing")).json()) as { tiers: { name: string; available: number }[] };
+  const left = pricing.tiers.find((t) => t.name === "Regular")!.available;
+  expect(left).toBeGreaterThan(0);
+  await startBooking(a, { name: "Racer One", email: "racer1.e2e@example.com", phone: "9876543211" }, { Regular: left });
+  await startBooking(b, { name: "Racer Two", email: "racer2.e2e@example.com", phone: "9876543212" }, { Regular: left });
 
   await confirmAndPay(a);
   await expect(a.getByText(/Seats held for/)).toBeVisible();
 
   await confirmAndPay(b);
-  await expect(b.getByText(/seats were just taken/i)).toBeVisible();
+  await expect(b.getByText(/Regular passes are sold out/)).toBeVisible();
 
-  const held = await query<{ n: number }>(
-    `SELECT count(*)::int AS n FROM booking_items bi JOIN seats s ON s.id = bi.seat_id WHERE s.label = $1`,
-    [SEAT],
+  const held = await query<{ email: string; n: number }>(
+    `SELECT b.email, count(*)::int AS n FROM seats s JOIN bookings b ON b.id = s.booking_id
+      WHERE s.status = 'held' AND b.email LIKE 'racer%' GROUP BY b.email`,
   );
-  expect(held[0].n).toBe(1);
+  expect(held).toEqual([{ email: "racer1.e2e@example.com", n: left }]);
 
   await ctxA.close();
   await ctxB.close();

@@ -12,8 +12,8 @@ export default async function AdminBookings({ searchParams }: PageProps<"/admin/
   const q = (Array.isArray(raw) ? raw[0] : raw)?.trim() ?? "";
   const rows = q.length >= 2 ? await searchBookings(q) : [];
   return (
-    <main className="mx-auto w-full max-w-5xl space-y-6 px-4 py-8">
-      <h1 className="font-display text-3xl font-bold text-plum">Bookings</h1>
+    <main className="o26-admin-page space-y-6">
+      <h1 className="font-display text-4xl font-bold text-plum">Bookings</h1>
       <form method="get" className="flex flex-col gap-3 sm:flex-row sm:items-end">
         <label className="field sm:flex-1">
           <span>Find a booking</span>

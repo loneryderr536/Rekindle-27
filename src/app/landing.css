@@ -307,54 +307,82 @@ html:has(#o26-root) body {
   color: #0a5470;
 }
 
-/* Scroll story --------------------------------------------------------------- */
+/* Story intro ---------------------------------------------------------------- */
+/*
+ * One screen tall: the first visit plays the story in it by itself (StoryIntro), after that it is the
+ * page's opening screen, showing the story's last frame. svh = the screen with the phone's toolbars
+ * showing, so the frame is never taller than what is visible.
+ */
 #o26-story {
   position: relative;
-  height: calc(100vh + 6500px);
+  height: 100vh;
   background: #fdfbf4 url("/landing/tex-cream.webp") repeat center top / 760px 760px;
 }
 
 #o26-stage {
-  position: sticky;
-  top: 0;
+  position: relative;
   height: 100vh;
   overflow: hidden;
   background: #0b1020;
 }
 
-/*
- * The pinned stage always covers the whole screen. 100lvh is the tallest the screen gets (browser toolbars
- * slid away), so the next page never shows below the story when a phone's toolbar collapses; it is also
- * a fixed size, so the story is not rebuilt each time the toolbar moves.
- */
-@supports (height: 100lvh) {
-  #o26-story {
-    height: calc(100lvh + 6500px);
-  }
-
+@supports (height: 100svh) {
+  #o26-story,
   #o26-stage {
-    height: 100lvh;
+    height: 100svh;
   }
 }
 
-/*
- * Shorter on phones: the pinned scroll length here must match StoryIntro.tsx's MOBILE_LEN —
- * 6500px of ~300px swipes is 20+ flicks of an apparently unchanging screen, which reads as stuck
- * rather than as a slow intro. These rules come after the base and @supports ones above so they
- * win on a matching screen regardless of 100lvh support.
- */
-@media (max-width: 760px) {
-  #o26-story {
-    height: calc(100vh + 3200px);
-  }
+/* A returning visitor: keep the stage hidden (cream shows) until it has jumped to the last frame. */
+html.o26-intro-seen #o26-stage:not(.o26-ready) {
+  visibility: hidden;
 }
 
-@supports (height: 100lvh) {
-  @media (max-width: 760px) {
-    #o26-story {
-      height: calc(100lvh + 3200px);
-    }
-  }
+/* While the intro plays the page stays put; it opens up once the logo is in the header (or on Skip). */
+html.o26-intro-playing,
+html.o26-intro-playing body {
+  overflow: hidden;
+}
+
+html.o26-intro-playing #o26-root {
+  touch-action: none;
+}
+
+/* The floating Book button waits until the loading screen has gone. */
+html.o26-intro-playing #o26-root .o26-quickbook {
+  visibility: hidden;
+}
+
+#o26-root .o26-skip {
+  position: absolute;
+  z-index: 7;
+  top: max(18px, env(safe-area-inset-top));
+  right: max(18px, env(safe-area-inset-right));
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 16px;
+  border: 1px solid rgba(253, 251, 244, 0.35);
+  border-radius: 20px;
+  background: rgba(11, 16, 32, 0.45);
+  color: #fdfbf4;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+  animation: o26-skip-in 0.4s 1s both ease-out;
+}
+
+#o26-root .o26-skip:hover,
+#o26-root .o26-skip:focus-visible {
+  background: rgba(11, 16, 32, 0.7);
+  border-color: #f9a90b;
+}
+
+@keyframes o26-skip-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 /* No rubber-band bounce at the top or bottom of the page on desktop pointers. */
@@ -372,17 +400,16 @@ html:has(#o26-root) body {
   pointer-events: none;
 }
 
-/* A flat cream circle that grows from the middle (scale only, so the browser never repaints it). */
+/*
+ * A flat cream circle that grows from the middle. It is a screen-sized layer revealed with a growing
+ * clip-path circle, not a 260vmax disc scaled up: on a phone that disc was a ~6000 px square GPU layer
+ * (well over 100 MB at 3x), which crashed mobile Safari/Chrome right at the snap and reloaded the page.
+ */
 #o26-day-disc {
   position: absolute;
-  left: 50%;
-  top: 52%;
-  width: 260vmax;
-  height: 260vmax;
-  margin: -130vmax 0 0 -130vmax;
-  border-radius: 50%;
+  inset: 0;
   background: #fdfbf4;
-  will-change: transform;
+  clip-path: circle(0vmax at 50% 52%);
 }
 
 /* The warm glow behind the burning logo. */
@@ -543,61 +570,6 @@ html:has(#o26-root) body {
   background: linear-gradient(90deg, #0a5470, #f9a90b, #ff4520);
 }
 
-/*
- * Floating CTA so the story can be skipped straight to booking instead of scrolled through.
- * Its opacity/transform are driven entirely from StoryIntro's per-frame scroll loop (time-based
- * fade-in, scroll-based fade-out) rather than a CSS animation: a `fill-mode` animation always wins
- * over an inline style on the same property, which would make the scroll-driven fade-out a no-op.
- * The transition just smooths those JS-driven changes; the glow pulse only touches box-shadow.
- */
-@keyframes o26BookCtaGlow {
-
-  0%,
-  100% {
-    box-shadow: 0 10px 24px rgba(11, 16, 32, 0.45), 0 0 0 rgba(249, 169, 11, 0);
-  }
-
-  50% {
-    box-shadow: 0 10px 24px rgba(11, 16, 32, 0.45), 0 0 22px rgba(249, 169, 11, 0.85);
-  }
-}
-
-#o26-root .o26-bookcta {
-  position: absolute;
-  z-index: 6;
-  right: 20px;
-  bottom: 30px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 46px;
-  padding: 0 20px;
-  border-radius: 23px;
-  background: #f9a90b;
-  color: #0b1020;
-  text-decoration: none;
-  font-weight: 600;
-  font-size: 15px;
-  opacity: 0;
-  transform: translateY(14px) scale(0.92);
-  transition: opacity 0.25s ease, transform 0.25s ease;
-  animation: o26BookCtaGlow 2.6s ease-in-out 2.8s infinite;
-}
-
-#o26-root .o26-bookcta:hover,
-#o26-root .o26-bookcta:focus-visible {
-  color: #0b1020;
-}
-
-@media (max-width: 768px) {
-  .o26-bookcta {
-    right: 14px;
-    bottom: max(24px, calc(env(safe-area-inset-bottom) + 16px));
-    height: 42px;
-    padding: 0 16px;
-    font-size: 14px;
-  }
-}
 
 /* Sections ------------------------------------------------------------------- */
 .o26-wrap {
@@ -1274,14 +1246,6 @@ html:has(#o26-root) body {
   .o26-star,
   .o26-ft-spark {
     animation: none !important;
-  }
-
-  .o26-bookcta {
-    animation: none !important;
-    transition: none !important;
-    opacity: 1 !important;
-    transform: none !important;
-    pointer-events: auto !important;
   }
 
   .o26-io {

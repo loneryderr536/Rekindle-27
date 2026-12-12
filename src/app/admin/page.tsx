@@ -15,7 +15,7 @@ const TOOLS = [
   { href: "/admin/bookings", label: "Bookings", desc: "Search by code, email, phone or name." },
   { href: "/admin/seats", label: "Seats", desc: "Block seats, issue comps, or sell for cash." },
   { href: "/admin/seat-designer", label: "Seat designer", desc: "Lay out the venue visually." },
-  { href: "/admin/tiers", label: "Tiers", desc: "Adjust prices and tier colours." },
+  { href: "/admin/tiers", label: "Tiers", desc: "Prices, colours and number of seats per tier." },
   { href: "/admin/audit", label: "Audit log", desc: "Every admin action, who and when." },
   { href: "/scan", label: "Gate scanner", desc: "Scan or manually check in a ticket." },
 ];
@@ -24,9 +24,9 @@ export default async function AdminHome() {
   await requireAdminPage(["admin"]);
   const [d, waiting] = await Promise.all([getDashboard(), countPaymentQueue()]);
   return (
-    <main className="mx-auto w-full max-w-5xl space-y-8 px-4 py-8">
+    <main className="o26-admin-page space-y-8">
       <header className="flex flex-wrap items-end justify-between gap-4">
-        <h1 className="font-display text-3xl font-bold text-plum">Dashboard</h1>
+        <h1 className="font-display text-4xl font-bold text-plum">Dashboard</h1>
         {/* Plain link: the response is a file download, not a page. */}
         <a href="/api/admin/export" className="btn-ghost" download>
           Export CSV
@@ -34,7 +34,7 @@ export default async function AdminHome() {
       </header>
 
       {waiting > 0 && (
-        <Link href="/admin/payments" className="o26-card flex items-center justify-between gap-4 p-5 ring-2 ring-marigold">
+        <Link href="/admin/payments" className="o26-card flex items-center justify-between gap-4 p-6 ring-2 ring-marigold">
           <span>
             <span className="font-display text-xl font-bold">{waiting} UPI {waiting === 1 ? "payment" : "payments"} waiting for verification</span>
             <span className="block text-sm text-muted">Guests are waiting for their tickets. Check the bank statement and approve.</span>
@@ -44,28 +44,28 @@ export default async function AdminHome() {
       )}
 
       <section aria-labelledby="tools-h" className="space-y-3">
-        <h2 id="tools-h" className="font-display text-lg font-bold">Tools</h2>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+        <h2 id="tools-h" className="font-display text-2xl font-bold">Tools</h2>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {TOOLS.map((t) => (
             <Link
               key={t.href}
               href={t.href}
-              className="o26-card block p-4 transition-transform hover:-translate-y-0.5"
+              className="o26-card block p-6 transition-transform hover:-translate-y-0.5"
             >
-              <p className="font-display font-bold text-plum">{t.label}</p>
-              <p className="mt-1 text-sm text-muted">{t.desc}</p>
+              <p className="font-display text-xl font-bold text-plum">{t.label}</p>
+              <p className="mt-2 text-[15px] leading-snug text-muted">{t.desc}</p>
             </Link>
           ))}
         </div>
       </section>
 
-      <section aria-label="Revenue" className="o26-navy rounded-xl p-5 text-white">
-        <p className="text-sm text-white/70">Revenue (paid bookings)</p>
-        <p className="font-display text-4xl font-bold text-marigold">{formatInr(d.revenuePaise)}</p>
+      <section aria-label="Revenue" className="o26-navy rounded-xl p-7 text-white">
+        <p className="text-base text-white/70">Revenue (paid bookings)</p>
+        <p className="font-display text-5xl font-bold text-marigold">{formatInr(d.revenuePaise)}</p>
       </section>
 
       <section aria-labelledby="tiers-h" className="space-y-3">
-        <h2 id="tiers-h" className="font-display text-lg font-bold">Seats by tier</h2>
+        <h2 id="tiers-h" className="font-display text-2xl font-bold">Seats by tier</h2>
         <div className="overflow-x-auto o26-card">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-line text-muted">
@@ -95,7 +95,7 @@ export default async function AdminHome() {
       </section>
 
       <section aria-labelledby="discounts-h" className="space-y-3">
-        <h2 id="discounts-h" className="font-display text-lg font-bold">Discount codes</h2>
+        <h2 id="discounts-h" className="font-display text-2xl font-bold">Discount codes</h2>
         <div className="overflow-x-auto o26-card">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-line text-muted">
@@ -128,7 +128,7 @@ export default async function AdminHome() {
 
       <section aria-labelledby="recent-h" className="space-y-3">
         <div className="flex items-baseline justify-between">
-          <h2 id="recent-h" className="font-display text-lg font-bold">Recent bookings</h2>
+          <h2 id="recent-h" className="font-display text-2xl font-bold">Recent bookings</h2>
           <Link href="/admin/bookings" className="text-sm font-semibold underline">Search bookings</Link>
         </div>
         <BookingsTable rows={d.recent} empty="No bookings yet." />

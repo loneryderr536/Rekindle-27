@@ -10,9 +10,9 @@ export default async function SeatDesignerPage() {
   await requireAdminPage(["admin"]);
   const initial = await listSeats();
   return (
-    <main className="mx-auto w-full max-w-5xl space-y-6 px-4 py-8">
+    <main className="o26-admin-page space-y-6">
       <header>
-        <h1 className="font-display text-3xl font-bold text-plum">Seat designer</h1>
+        <h1 className="font-display text-4xl font-bold text-plum">Seat designer</h1>
         <p className="text-muted">Lay out the venue visually instead of editing a CSV.</p>
       </header>
       <SeatDesigner initial={initial} />

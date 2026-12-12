@@ -28,6 +28,8 @@ type Hold = {
 };
 
 const EXPIRED_MESSAGE = "Your hold expired — start again";
+/** Wait between attempts while /api/pricing can't be reached. */
+export const PRICING_RETRY_MS = 5000;
 
 type ApiError = { code: string; message: string };
 type Notice = { tone: "error" | "info"; text: string };
@@ -75,15 +77,24 @@ export function ConfirmAndPay({ attendee }: { attendee: Attendee | null }) {
 
   useEffect(() => {
     let cancelled = false;
-    fetchPricing().then(({ pricePaise: p, tiers: t, dateHeader }) => {
-      if (cancelled) return;
-      setTiers(t);
-      if (dateHeader) priceOffsetRef.current = clockOffsetMs(dateHeader, Date.now());
-      setPricePaise(p);
-      setLoadFailed(false);
-    }, () => !cancelled && setLoadFailed(true));
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    const load = () => {
+      fetchPricing().then(({ pricePaise: p, tiers: t, dateHeader }) => {
+        if (cancelled) return;
+        setTiers(t);
+        if (dateHeader) priceOffsetRef.current = clockOffsetMs(dateHeader, Date.now());
+        setPricePaise(p);
+        setLoadFailed(false);
+      }, () => {
+        if (cancelled) return;
+        setLoadFailed(true);
+        retry = setTimeout(load, PRICING_RETRY_MS);
+      });
+    };
+    load();
     return () => {
       cancelled = true;
+      clearTimeout(retry);
     };
   }, []);
 

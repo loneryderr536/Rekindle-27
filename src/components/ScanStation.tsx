@@ -141,7 +141,7 @@ export function ScanStation() {
   return (
     <>
       <StaffBar title="Gate scanner">
-        <AdminLogout />
+        <AdminLogout to="/scan/login" />
       </StaffBar>
       <main className="relative z-10 mx-auto w-full max-w-md space-y-6 px-4 py-6">
       <label className="field">

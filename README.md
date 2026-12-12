@@ -104,7 +104,7 @@ npx playwright install chromium
 npx playwright test
 ```
 
-Playwright builds the app, starts it on port 3100 against `booking_test` (it empties and re-seeds that database; it refuses to run against any database not ending in `_test`), and uses an in-memory fake payment gateway so no Razorpay account is needed. Only the Razorpay popup is stubbed. The server runs with `NODE_ENV=production`, where the app refuses `PAYMENT_GATEWAY=fake` and `TURNSTILE_SECRET=test`, so the config sets the explicit escape hatch `ALLOW_TEST_MODES=1`. That flag is ignored whenever `VERCEL` is set, so it can never take effect on Vercel, and it must never be set on a real deployment.
+Playwright builds the app, starts it on port 3100 against `booking_test` (it empties and re-seeds that database; it refuses to run against any database not ending in `_test`), and runs with `PAYMENT_MODE=upi`, the launch flow: the guest enters a UTR and an admin approves it, so no Razorpay account is needed. The server runs with `NODE_ENV=production`, where the app refuses `PAYMENT_GATEWAY=fake` and `TURNSTILE_SECRET=test`, so the config sets the explicit escape hatch `ALLOW_TEST_MODES=1`. That flag is ignored whenever `VERCEL` is set, so it can never take effect on Vercel, and it must never be set on a real deployment.
 
 ### Load test (k6)
 

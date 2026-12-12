@@ -25,7 +25,7 @@ export default async function AdminBookingDetail({ params }: PageProps<"/admin/b
     <main className="mx-auto w-full max-w-3xl space-y-6 px-4 py-8">
       <Link href="/admin/bookings" className="text-sm font-semibold underline">All bookings</Link>
       <header className="space-y-1">
-        <h1 className="font-display text-3xl font-bold text-plum">
+        <h1 className="font-display text-4xl font-bold text-plum">
           Booking <span className="font-mono">{b.publicCode}</span>
         </h1>
         <p className="text-muted">
@@ -60,7 +60,7 @@ export default async function AdminBookingDetail({ params }: PageProps<"/admin/b
       )}
 
       <section aria-labelledby="seats-h" className="space-y-3">
-        <h2 id="seats-h" className="font-display text-lg font-bold">Tickets</h2>
+        <h2 id="seats-h" className="font-display text-2xl font-bold">Tickets</h2>
         <div className="overflow-x-auto o26-card">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-line text-muted">

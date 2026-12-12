@@ -74,3 +74,10 @@ test("admin without a session redirects to login and skips Supabase", async () =
   expect(new URL(res.headers.get("location")!).pathname).toBe("/admin/login");
   expect(createServerClient).not.toHaveBeenCalled();
 });
+
+test("scanner without a session redirects to the scanner sign-in, which itself passes through", async () => {
+  const res = await proxy(req("/scan"));
+  expect(new URL(res.headers.get("location")!).pathname).toBe("/scan/login");
+  expect((await proxy(req("/scan/login"))).headers.get("location")).toBeNull();
+  expect(createServerClient).not.toHaveBeenCalled();
+});

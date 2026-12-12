@@ -6,7 +6,7 @@ import { migrate } from "drizzle-orm/node-postgres/migrator";
 import pg from "pg";
 import { ADMIN, SCANNER } from "./helpers";
 
-/** Migrates booking_test, empties it, and seeds 6 Gold + 6 Silver seats and the two staff users. */
+/** Migrates booking_test, empties it, and seeds 6 Silver + 6 Regular seats and the two staff users. */
 export default async function globalSetup() {
   config({ path: path.resolve(import.meta.dirname, "../../.env.test"), override: true, quiet: true });
   const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
@@ -23,8 +23,8 @@ export default async function globalSetup() {
     );
 
     const tiers = [
-      { name: "Gold", pricePaise: 150000, color: "#d4a017" },
-      { name: "Silver", pricePaise: 80000, color: "#9ca3af" },
+      { name: "Silver", pricePaise: 50000, color: "#9ca3af" },
+      { name: "Regular", pricePaise: 30000, color: "#d4a017" },
     ];
     for (const [ti, t] of tiers.entries()) {
       const { rows: [tier] } = await pool.query<{ id: string }>(

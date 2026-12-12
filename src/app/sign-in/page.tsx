@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { RoleSignIn } from "@/components/RoleSignIn";
+import { GuestSignInPanel } from "@/components/GuestSignInPanel";
 import { BrandPage, PageIntro } from "@/components/landing/BrandPage";
 import { safeNext } from "@/lib/safeNext";
 import { getGuest } from "@/server/guestAuth/getGuest";
@@ -29,7 +29,7 @@ export default async function SignInPage({ searchParams }: Props) {
               Google sign-in didn&apos;t finish. Try again or use an email code.
             </p>
           )}
-          <RoleSignIn next={next} defaultRole="guest" />
+          <GuestSignInPanel next={next} />
         </section>
       </div>
     </BrandPage>

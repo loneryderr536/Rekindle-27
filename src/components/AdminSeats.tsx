@@ -35,6 +35,8 @@ export function AdminSeats({ initial }: { initial: Data }) {
   const [comp, setComp] = useState({ name: "", email: "", phone: "" });
   const [cashOpen, setCashOpen] = useState(false);
   const [cash, setCash] = useState({ name: "", email: "", phone: "" });
+  const [addTier, setAddTier] = useState(initial.tiers[0]?.id ?? "");
+  const [addCount, setAddCount] = useState("");
 
   const refresh = useCallback(async () => {
     try {
@@ -117,6 +119,31 @@ export function AdminSeats({ initial }: { initial: Data }) {
     setBusy(false);
   }
 
+  const onSaleByTier = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const s of data.seats) if (s.status !== "blocked") m.set(s.tierId, (m.get(s.tierId) ?? 0) + 1);
+    return m;
+  }, [data.seats]);
+
+  async function submitAdd(e: FormEvent) {
+    e.preventDefault();
+    const count = Number(addCount);
+    if (!/^\d{1,4}$/.test(addCount.trim()) || count < 1 || count > 2000) {
+      return setNote({ ok: false, text: "Enter how many seats to add: a whole number from 1 to 2000." });
+    }
+    const tier = data.tiers.find((t) => t.id === addTier);
+    if (!tier) return setNote({ ok: false, text: "Pick a tier." });
+    if (!window.confirm(`Add ${count} new ${tier.name} seats? They go on sale straight away.`)) return;
+    setBusy(true);
+    setNote(null);
+    const r = await post("/api/admin/seats/add", { tierId: addTier, count });
+    const d = r.data as { onSale?: number } | null;
+    setNote(describe(r, `Added ${count} ${tier.name} seats. ${tier.name} now has ${d?.onSale ?? "?"} seats on sale.`));
+    if (r.ok) setAddCount("");
+    await refresh();
+    setBusy(false);
+  }
+
   const none = selected.length === 0 || busy;
 
   return (
@@ -125,6 +152,26 @@ export function AdminSeats({ initial }: { initial: Data }) {
         {counts.available} available, {counts.blocked} blocked, {counts.held} held, {counts.sold} sold.
         Dashed dark seats are blocked. Held and sold seats cannot be selected.
       </p>
+      <form onSubmit={submitAdd} className="o26-card flex flex-wrap items-end gap-4 p-5">
+        <div className="w-full">
+          <h2 className="m-0 font-display text-2xl font-bold text-plum">Add seats</h2>
+          <p className="m-0 mt-1 text-[15px] text-muted">New seats go on sale straight away, so more people can register for that pass.</p>
+        </div>
+        <label className="field">
+          <span>How many seats</span>
+          <input required inputMode="numeric" placeholder="e.g. 100" value={addCount} onChange={(e) => setAddCount(e.target.value)} className="w-40" />
+        </label>
+        <label className="field">
+          <span>Tier</span>
+          <select value={addTier} onChange={(e) => setAddTier(e.target.value)} className="min-w-48">
+            {data.tiers.map((t) => (
+              <option key={t.id} value={t.id}>{t.name} ({onSaleByTier.get(t.id) ?? 0} on sale)</option>
+            ))}
+          </select>
+        </label>
+        <button type="submit" className="btn-primary" disabled={busy || !addTier}>{busy ? "Adding..." : "Add seats"}</button>
+      </form>
+
       <div className="flex flex-wrap items-center gap-2 o26-card p-3">
         <span className="mr-2 text-sm font-semibold">{selected.length} selected</span>
         <button type="button" className="btn-primary" disabled={none} onClick={() => run({ action: "block" }, (d) => `Blocked ${d.blocked?.length ?? 0}, skipped ${d.skipped?.length ?? 0}.`)}>Block</button>

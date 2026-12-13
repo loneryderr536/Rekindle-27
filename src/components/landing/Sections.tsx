@@ -110,7 +110,8 @@ export function RekindleSection() {
             inspiring Gospel music with a meaningful social message.
           </p>
           <blockquote className="o26-quote o26-ff-fredoka">
-            “Stir up the gift of God, which is in thee.”
+            “For this reason I remind you to fan into flame the gift of God, which is in you through the laying on of my
+            hands.”
             <cite className="o26-ff-poppins">2 TIMOTHY 1:6</cite>
           </blockquote>
           <div className="o26-ctas">

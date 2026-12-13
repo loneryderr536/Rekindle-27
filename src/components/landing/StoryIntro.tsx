@@ -97,7 +97,9 @@ function buildTimeline({ s, y0, ext: E, mobile }: Geo): gsap.core.Timeline {
     tl.to(n, { opacity: 1, y: -170, rotation: 8, duration: 1.4, ease: "power1.out" }, t0)
       .to(n, { y: -260, opacity: 0.75, rotation: -4, duration: 15 - t0 - 1.4, ease: "sine.inOut" }, t0 + 1.4);
   });
-  tl.set({}, {}, END);
+  // Empty step that only stretches the timeline to END. It skips the defaults above: force3D means nothing on a
+  // plain object, and GSAP logs a warning for it on every rebuild.
+  tl.set({}, { inherit: false }, END);
   return tl;
 }
 

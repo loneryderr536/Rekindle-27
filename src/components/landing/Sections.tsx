@@ -163,17 +163,6 @@ export function CauseSection() {
           </li>
         ))}
       </ol>
-      <div className="o26-cause-foot">
-        <p className="o26-cause-belief o26-ff-fredoka">
-          Awareness should not remain confined to speeches and campaigns. It must reach hearts, influence decisions and{" "}
-          <span>inspire action.</span>
-        </p>
-        <p>
-          With Immanuel Henry, Cherry George Cherian and The Unarv Band, and with the blessings of Rt. Rev. Thomas Mar
-          Timotheos Episcopa, we aspire to create a memorable platform where music becomes a medium for positive social
-          transformation.
-        </p>
-      </div>
     </section>
   );
 }

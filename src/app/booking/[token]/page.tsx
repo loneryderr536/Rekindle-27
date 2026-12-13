@@ -13,7 +13,7 @@ import { bookingStatusLabel } from "@/lib/bookingStatus";
 import { CONTACT, EVENT } from "@/lib/event";
 import { env } from "@/lib/env";
 import { formatInr } from "@/lib/money";
-import { upiPayLink, VERIFY_WITHIN_HOURS } from "@/lib/upi";
+import { UPI_PAY_LINK, VERIFY_WITHIN_HOURS } from "@/lib/upi";
 import { getBookingByAccessToken } from "@/server/tickets/loadBooking";
 import { ticketsVisible } from "@/server/tickets/visibility";
 import { postPaymentRedirect } from "./postPaymentRedirect";
@@ -49,9 +49,8 @@ export default async function BookingPage({
   // Manual UPI: an unpaid (or just-expired) booking is paid right here, by QR + UTR.
   const payHere = upi && (b.status === "pending" || b.status === "expired");
   const wide = payHere || showTickets || b.status === "verifying";
-  const upiLink = payHere ? upiPayLink({ amountPaise: b.amountPaise, publicCode: b.publicCode }) : "";
   const upiQr = payHere
-    ? await QRCode.toDataURL(upiLink, { errorCorrectionLevel: "M", margin: 1, width: 464, color: { dark: "#0B1020", light: "#FFFFFF" } })
+    ? await QRCode.toDataURL(UPI_PAY_LINK, { errorCorrectionLevel: "M", margin: 1, width: 464, color: { dark: "#0B1020", light: "#FFFFFF" } })
     : "";
 
   return (
@@ -182,7 +181,6 @@ export default async function BookingPage({
             amountPaise={b.amountPaise}
             holdExpiresAt={b.status === "pending" ? b.holdExpiresAt.toISOString() : null}
             qrDataUrl={upiQr}
-            upiLink={upiLink}
           />
         )}
 

@@ -6,7 +6,7 @@ import { clearHoldToken } from "@/lib/activeHold";
 import { formatCountdown } from "@/lib/countdown";
 import { formatInr } from "@/lib/money";
 import {
-  isValidUtr, normalizeUtr, UPI_APP_ORDER, UPI_PAYEE, upiAppLabel, upiAppLink, VERIFY_WITHIN_HOURS,
+  isValidUtr, normalizeUtr, UPI_APP_ORDER, UPI_PAY_LINK, UPI_PAYEE, upiAmountLink, upiAppLabel, upiAppLink, VERIFY_WITHIN_HOURS,
 } from "@/lib/upi";
 
 const noopSubscribe = () => () => {};
@@ -22,20 +22,20 @@ type Props = {
   amountPaise: number;
   /** ISO time the seat hold ends; null when it already has (the guest may still have paid). */
   holdExpiresAt: string | null;
-  /** QR (data URL) of the upi://pay link with amount and booking code filled in. */
+  /** QR (data URL) of the bank's signed UPI_PAY_LINK. It carries no amount: the guest types it. */
   qrDataUrl: string;
-  upiLink: string;
 };
 
 /**
  * Manual UPI checkout on the booking page: pay the organiser's account by UPI, then type the
  * 12-digit UTR so an admin can match it against the bank statement.
  */
-export function UpiPayPanel({ accessToken, publicCode, amountPaise, holdExpiresAt, qrDataUrl, upiLink }: Props) {
+export function UpiPayPanel({ accessToken, publicCode, amountPaise, holdExpiresAt, qrDataUrl }: Props) {
   const router = useRouter();
   const platform = useSyncExternalStore(noopSubscribe, readPlatform, () => "android" as const);
   const [now, setNow] = useState(() => Date.now());
-  const [showBankQr, setShowBankQr] = useState(false);
+  /** Phone buttons open the app with the total filled in, until the guest says their app refused it. */
+  const [fillAmount, setFillAmount] = useState(true);
   const [copied, setCopied] = useState(false);
   const [utr, setUtr] = useState("");
   const [paidChecked, setPaidChecked] = useState(false);
@@ -50,6 +50,8 @@ export function UpiPayPanel({ accessToken, publicCode, amountPaise, holdExpiresA
   }, [holdExpiresAt]);
   const remaining = holdExpiresAt ? new Date(holdExpiresAt).getTime() - now : 0;
   const expired = remaining <= 0;
+
+  const phoneLink = fillAmount ? upiAmountLink({ amountPaise, publicCode }) : UPI_PAY_LINK;
 
   async function copyVpa() {
     try {
@@ -119,7 +121,8 @@ export function UpiPayPanel({ accessToken, publicCode, amountPaise, holdExpiresA
         </div>
 
         <p className="mt-3 text-sm text-muted">
-          Scan with GPay, PhonePe, Paytm or any UPI app. The amount and your booking code are filled in for you.
+          <span className="sm:hidden">Tap your UPI app below to pay.</span>
+          <span className="hidden sm:inline">Scan with GPay, PhonePe, Paytm or any UPI app, then enter the amount shown below.</span>
         </p>
 
         <div className="mt-4 flex flex-col items-center gap-3">
@@ -128,6 +131,9 @@ export function UpiPayPanel({ accessToken, publicCode, amountPaise, holdExpiresA
             <img src={qrDataUrl} alt={`UPI QR code to pay ${formatInr(amountPaise)}`} width={232} height={232} className="block" />
           </div>
           <p className="font-display m-0 text-3xl font-semibold tabular-nums">{formatInr(amountPaise)}</p>
+          <p className="m-0 text-center text-sm font-semibold text-danger">
+            If you scan the QR, enter exactly {formatInr(amountPaise)} in your UPI app.
+          </p>
           <p className="m-0 text-center text-sm">
             Paying <strong>{UPI_PAYEE.name}</strong>
             <br />
@@ -143,28 +149,24 @@ export function UpiPayPanel({ accessToken, publicCode, amountPaise, holdExpiresA
             <p className="m-0 mb-2 text-center text-sm font-semibold">Pay on this phone with</p>
             <div className="grid grid-cols-3 gap-2">
               {UPI_APP_ORDER.map((app) => (
-                <a key={app} href={upiAppLink(app, upiLink, platform)} className="btn-primary !px-2 text-center text-sm">
+                <a key={app} href={upiAppLink(app, phoneLink, platform)} className="btn-primary !px-2 text-center text-sm">
                   {upiAppLabel(app)}
                 </a>
               ))}
             </div>
-            <a href={upiLink} className="mt-2 block text-center text-sm underline">Other UPI app</a>
+            <a href={phoneLink} className="mt-2 block text-center text-sm underline">Other UPI app</a>
+            <p className="m-0 mt-3 text-center text-sm text-muted">
+              {fillAmount
+                ? <>{formatInr(amountPaise)} is filled in for you.</>
+                : <strong className="text-danger">Tap your app again and enter exactly {formatInr(amountPaise)}.</strong>}
+            </p>
+            <button type="button" className="mx-auto mt-1 block text-sm underline" onClick={() => setFillAmount((v) => !v)}>
+              {fillAmount ? "App shows a limit error? Open it without the amount" : "Fill in the amount for me"}
+            </button>
           </div>
           <p className="m-0 text-center text-xs text-muted">
-            Please add <strong>{publicCode}</strong> in the payment note if your app asks.
+            Please add <strong>{publicCode}</strong> in the payment note if your app lets you.
           </p>
-          <button type="button" className="text-sm underline" onClick={() => setShowBankQr((v) => !v)}>
-            {showBankQr ? "Hide bank QR" : "QR not working? Use the bank's QR instead"}
-          </button>
-          {showBankQr && (
-            <div className="flex flex-col items-center gap-2">
-              {/* eslint-disable-next-line @next/next/no-img-element -- static image from /public */}
-              <img src={UPI_PAYEE.staticQrSrc} alt={`${UPI_PAYEE.bank} UPI QR for ${UPI_PAYEE.name}`} width={260} className="rounded-xl ring-1 ring-line" />
-              <p className="m-0 text-center text-sm font-semibold text-danger">
-                This QR has no amount in it: enter exactly {formatInr(amountPaise)} yourself.
-              </p>
-            </div>
-          )}
         </div>
       </div>
 

@@ -1,11 +1,16 @@
 import { expect, test } from "vitest";
-import { isValidUtr, upiAppLink, upiPayLink } from "@/lib/upi";
+import { isValidUtr, UPI_PAY_LINK as link, UPI_PAYEE, upiAmountLink, upiAppLink } from "@/lib/upi";
 
-const link = upiPayLink({ amountPaise: 80000, publicCode: "N2CF7G" });
-
-test("upiPayLink fills in payee, amount and booking code", () => {
+test("the pay link is the bank's signed QR content, untouched (any change, even an amount, breaks `sign`)", () => {
   expect(link).toBe(
-    "upi://pay?pa=QR918921173299-0439%40unionbankofindia&pn=CHRISTOS%20MARTHOMA%20YUVAJANA%20SAKHYAM%2C%20KAKKANAD&am=800.00&cu=INR&tn=ONE26%20N2CF7G",
+    "upi://pay?pa=QR918921173299-0439@unionbankofindia&pn=CHRISTOS%20MARTHOMA%20YUVAJANA%20SAKHYAM,%20KAKKANAD&cu=INR&tr=FINACLE_QRCODE&mc=0000&mode=02&purpose=00&sign=MEYCIQCTuZSRdbhp15qKlEgLhYYmJAQt8k3xb9mU0ButhpdQXAIhAJHqH2fAdgjPCUZ7l1Awng0Cl8G5fr/qqyukTkujcuMW",
+  );
+  expect(link).toContain(`pa=${UPI_PAYEE.vpa}&`);
+});
+
+test("the button link fills in payee, amount and booking code, and never claims the bank's signature", () => {
+  expect(upiAmountLink({ amountPaise: 60000, publicCode: "N2CF7G" })).toBe(
+    "upi://pay?pa=QR918921173299-0439%40unionbankofindia&pn=CHRISTOS%20MARTHOMA%20YUVAJANA%20SAKHYAM%2C%20KAKKANAD&am=600.00&cu=INR&tn=ONE26%20N2CF7G",
   );
 });
 

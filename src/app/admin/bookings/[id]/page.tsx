@@ -90,7 +90,7 @@ export default async function AdminBookingDetail({ params }: PageProps<"/admin/b
       <div className="flex flex-wrap items-start gap-6">
         <ResendTicketsButton bookingId={b.id} disabled={!resendable} />
         {(b.status === "paid" || b.status === "comp") && (
-          <CancelBookingButton bookingId={b.id} publicCode={b.publicCode} comp={b.status === "comp"} manualRefund={b.paidByUpi} />
+          <CancelBookingButton bookingId={b.id} publicCode={b.publicCode} comp={b.status === "comp"} refundByHand={b.refundByHand} />
         )}
       </div>
     </main>

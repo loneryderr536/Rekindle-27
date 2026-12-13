@@ -136,7 +136,17 @@ export default async function BookingPage({
             This booking expired before payment was completed. <Link href="/register" className="underline">Book again</Link>.
           </p>
         )}
-        {b.status === "cancelled" && <p className="mt-4">This booking has been cancelled and its tickets are no longer valid.</p>}
+        {b.status === "cancelled" && (
+          <p className="mt-4">
+            This booking has been cancelled and its tickets are no longer valid.
+            {b.refundAmountPaise ? (
+              <>
+                {" "}Our team will refund your payment of {formatInr(b.refundAmountPaise)}. Questions? Call us on{" "}
+                <a href={`tel:${CONTACT.phone}`} className="underline">{CONTACT.phoneDisplay}</a>.
+              </>
+            ) : null}
+          </p>
+        )}
         {(b.status === "refund_due" || b.status === "refunded") && (
           <p className="mt-4">
             {b.status === "refunded"

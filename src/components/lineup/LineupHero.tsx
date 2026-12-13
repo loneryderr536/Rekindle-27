@@ -23,9 +23,9 @@ type Artist = {
 const ARTISTS: Artist[] = [
   {
     name: "Immanuel Henry",
-    role: "WORSHIP LEADER",
-    blurb: "[One line about Immanuel Henry — e.g. what his worship is known for]",
-    bio: "[Short bio — where he leads worship, songs people know him for, what to expect on the night.]",
+    role: "SINGER",
+    blurb: "Idea Star Singer finalist turned full-time voice of Malayalam gospel.",
+    bio: "Trained in Carnatic music from the age of five, Immanuel was second runner-up on Asianet's Idea Star Singer, Season 5, then chose to sing only Christian music. A singer, mix engineer and record producer from Kerala, he serves in music ministry with his wife, the singer Sruthy Joy.",
     pill: { background: "#F9A90B", color: "#0B1020" },
     photo: "/lineup/immanuel.webp",
     photoAlt: "Immanuel Henry singing into a microphone",
@@ -33,9 +33,9 @@ const ARTISTS: Artist[] = [
   },
   {
     name: "Cherry George Cherian",
-    role: "PERFORMER",
-    blurb: "[One line about Cherry George Cherian — e.g. what his music is known for]",
-    bio: "[Short bio — who he is, songs people know him for, what to expect on the night.]",
+    role: "SINGER",
+    blurb: "Malayalam gospel singer behind the album Nin Naamam.",
+    bio: "Cherry sings and arranges Malayalam and English gospel music. Best known for the album Nin Naamam and the singles Kalvari Kunnil and Karunamayanae, Cherry often records with family and also teaches the Bible verse by verse online.",
     pill: { background: "#FF7A2E", color: "#0B1020" },
     photo: "/lineup/cherry.webp",
     photoAlt: "Cherry George Cherian singing on stage with an acoustic guitar",
@@ -44,8 +44,8 @@ const ARTISTS: Artist[] = [
   {
     name: "Unarv Band",
     role: "LIVE BAND",
-    blurb: "[One line about Unarv Band — e.g. their sound and story]",
-    bio: "[Short bio — who is in the band, their sound, and how they lead the room in worship.]",
+    blurb: "Unarv means revival: live gospel music that unites generations.",
+    bio: "Unarv is the Malayalam word for revival, and that is the band's heart: bringing denominations and generations together to celebrate their unity in Christ. They bring the full live-band sound to the night.",
     pill: { background: "#FDFBF4", color: "#0B1020" },
     photo: "/lineup/unarv-band.webp",
     photoAlt: "Unarv Band members performing on stage under blue lights",

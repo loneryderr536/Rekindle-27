@@ -6,7 +6,7 @@ import { LineupHero } from "@/components/lineup/LineupHero";
 
 export const metadata: Metadata = {
   title: "Line-up",
-  description: "Immanuel Henry and Unarv Band lead the evening of worship and live music at ONE·26 Rekindle, 26 January 2027.",
+  description: "Immanuel Henry, Cherry George Cherian and Unarv Band lead the evening of worship and live music at ONE·26 Rekindle, 26 January 2027.",
 };
 
 const STARS: [number, number, number][] = [[120, 90, 2], [380, 160, 1.5], [640, 60, 2], [980, 120, 1.5], [1300, 80, 2], [1180, 420, 1.5], [260, 560, 2], [820, 780, 1.5], [1380, 700, 2], [60, 820, 1.5]];

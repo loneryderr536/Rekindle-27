@@ -51,6 +51,5 @@ export async function cancelHold(accessToken: string): Promise<boolean> {
   const { rows } = await db.execute<{ id: string }>(sql`
     SELECT id FROM bookings WHERE access_token = ${accessToken} AND status = 'pending'`);
   if (!rows[0]) return false;
-  await releaseBooking(rows[0].id);
-  return true;
+  return releaseBooking(rows[0].id);
 }

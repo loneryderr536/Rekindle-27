@@ -31,10 +31,14 @@ export function ticketsEmail(b: BookingWithTickets): { subject: string; html: st
 </div>`;
     })
     .join("\n");
+  const code = `<strong>${escapeHtml(b.publicCode)}</strong>`;
+  const intro = b.status === "comp"
+    ? `Your complimentary booking ${code} is confirmed.`
+    : `We have received your payment. Your booking ${code} is confirmed. Total paid: ${formatInr(b.amountPaise)}.`;
   const html = `<!doctype html>
 <html><body style="font-family:sans-serif">
 <p>Hi ${escapeHtml(b.name)},</p>
-<p>We have received your payment. Your booking <strong>${escapeHtml(b.publicCode)}</strong> is confirmed. Total paid: ${formatInr(b.amountPaise)}.</p>
+<p>${intro}</p>
 ${blocks}
 <p>Show one QR code per person at the gate. You can also view your tickets any time at
 <a href="${escapeHtml(link)}">${escapeHtml(link)}</a>.</p>
@@ -43,10 +47,14 @@ ${blocks}
 }
 
 export function cancellationEmail(b: BookingWithTickets): { subject: string; html: string } {
+  // Set when an admin cancels a booking paid by UPI or cash: our team returns the money by hand.
+  const refund = b.refundAmountPaise
+    ? `\n<p>Our team will refund your payment of <strong>${formatInr(b.refundAmountPaise)}</strong>. Questions? Call us on ${CONTACT.phoneDisplay}.</p>`
+    : "";
   const html = `<!doctype html>
 <html><body style="font-family:sans-serif">
 <p>Hi ${escapeHtml(b.name)},</p>
-<p>Your booking <strong>${escapeHtml(b.publicCode)}</strong> has been cancelled and its tickets are no longer valid.</p>
+<p>Your booking <strong>${escapeHtml(b.publicCode)}</strong> has been cancelled and its tickets are no longer valid.</p>${refund}
 <p>If you think this is a mistake, please reply to this email.</p>
 </body></html>`;
   return { subject: `Booking ${b.publicCode} cancelled`, html };

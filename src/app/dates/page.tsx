@@ -7,14 +7,13 @@ import { EVENT } from "@/lib/event";
 
 export const metadata: Metadata = {
   title: "Key dates",
-  description: "When registration opens and closes, and the night of ONE·26 Rekindle on 26 January 2027.",
+  description: "The night of ONE·26 Rekindle: 26 January 2027, with venue, gate time and entry fees.",
 };
 
+/** Registration opening and closing dates are not listed until the organisers announce them. */
 type DateRow = { day: string; mon: string; dayColor: string; title: string; note: string; cta: string; solid?: boolean; delay: string };
 
 const ROWS: DateRow[] = [
-  { day: "[DD]", mon: "[MON]", dayColor: "#0A5470", title: "Registration opens", note: "Seats are first-come, first-served", cta: "Register", delay: "p-d3" },
-  { day: "[DD]", mon: "[MON]", dayColor: "#0A5470", title: "Registration closes", note: "Or sooner, once all 1,000 seats are taken", cta: "Remind me", delay: "p-d4" },
   { day: "26", mon: "JAN", dayColor: "#FF4520", title: "ONE·26 night", note: `Gates open ${EVENT.gatesOpen}`, cta: "Save my seat", solid: true, delay: "p-d5" },
 ];
 
@@ -56,7 +55,7 @@ export default function DatesPage() {
             Key dates <span style={{ color: "#F9A90B" }}>•</span>
           </h1>
           <p className="p-in p-d3 p-lead" style={{ maxWidth: 620 }}>
-            Everything you need to plan for, from the day registration opens to the night itself.
+            Everything you need to plan for the night.
           </p>
         </div>
       </section>

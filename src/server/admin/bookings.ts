@@ -40,7 +40,8 @@ export type AdminBookingDetail = {
   id: string; publicCode: string; name: string; email: string; phone: string;
   status: Booking["status"]; amountPaise: number; paidAt: Date | null; createdAt: Date;
   upiRef: string | null; paymentSubmittedAt: Date | null; rejectionReason: string | null; verifiedAt: Date | null;
-  paidByUpi: boolean;
+  /** How an admin must return the money after a cancel; null when Razorpay refunds it or nothing was paid. */
+  refundByHand: "upi" | "cash" | null;
   seats: { label: string; tierName: string; pricePaise: number; checkedInAt: Date | null; gate: string | null }[];
 };
 
@@ -72,7 +73,7 @@ export async function getBookingDetail(id: string): Promise<AdminBookingDetail |
     upiRef: b.upi_ref, rejectionReason: b.rejection_reason,
     paymentSubmittedAt: b.payment_submitted_at ? new Date(b.payment_submitted_at) : null,
     verifiedAt: b.verified_at ? new Date(b.verified_at) : null,
-    paidByUpi: b.upi_ref !== null && b.razorpay_payment_id === null,
+    refundByHand: b.status === "comp" || b.razorpay_payment_id !== null ? null : b.upi_ref !== null ? "upi" : "cash",
     seats: items.rows.map((r) => ({
       label: r.label, tierName: r.tier_name, pricePaise: r.price_paise,
       checkedInAt: r.checked_in_at ? new Date(r.checked_in_at) : null, gate: r.gate,

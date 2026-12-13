@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { LandingHeader } from "@/components/landing/LandingHeader";
 import { QuickBookButton } from "@/components/landing/QuickBookButton";
 import { RevealFallback } from "@/components/landing/RevealFallback";
-import { AboutSection, FaqSection, LandingFooter, PlanSection, RekindleSection } from "@/components/landing/Sections";
+import { AboutSection, CauseSection, FaqSection, LandingFooter, PlanSection, RekindleSection } from "@/components/landing/Sections";
 import { Stats } from "@/components/landing/Stats";
 import { INTRO_SEEN_SCRIPT } from "@/components/landing/introSeen";
 import { StoryIntro } from "@/components/landing/StoryIntro";
@@ -20,7 +20,7 @@ function daysToGo(now: number = Date.now()): number {
 export const metadata: Metadata = {
   title: { absolute: "ONE·26 Rekindle" },
   description:
-    "ONE·26 Rekindle — an evening of worship, Scripture and live music on 26 January 2027, presented by the Christos Marthoma Yuvajana Sakhyam & Young Family Fellowship.",
+    "ONE·26 Rekindle — a gospel night and social awareness initiative on HIV, substance use and sexual abuse. 26 January 2027, presented by the Christos Marthoma Yuvajana Sakhyam & Young Family Fellowship.",
 };
 
 export const viewport: Viewport = { themeColor: "#0B1020", viewportFit: "cover" };
@@ -38,6 +38,7 @@ export default async function Home() {
       <main>
         <StoryIntro />
         <RekindleSection />
+        <CauseSection />
         <AboutSection />
         <Stats days={days} seats={seats} />
         <PlanSection />

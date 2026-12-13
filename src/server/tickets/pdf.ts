@@ -110,6 +110,14 @@ async function loadInvoiceExtras(bookingId: string): Promise<InvoiceExtras> {
   };
 }
 
+/** How the booking was paid, for the foot of the receipt. */
+function paymentLine(p: { status: BookingWithTickets["status"]; upiRef: string | null; razorpayPaymentId: string | null }): string {
+  if (p.status === "comp") return "Complimentary booking: no payment taken";
+  if (p.razorpayPaymentId) return `Payment reference: ${p.razorpayPaymentId}`;
+  if (p.upiRef) return `Paid by UPI, reference (UTR): ${p.upiRef}`;
+  return "Paid in cash at the box office";
+}
+
 /** A one-page payment receipt: bill-to, one line per seat, subtotal/discount/total, payment reference. */
 export async function generateInvoicePdf(token: string): Promise<Buffer | null> {
   const b = await loadVisibleBooking(token);
@@ -126,7 +134,7 @@ export async function generateInvoicePdf(token: string): Promise<Buffer | null> 
     .fontSize(10).fillColor(MUTED).text("Payment receipt", left, doc.y)
     .moveUp(2)
     .fontSize(10).fillColor(MUTED).text(`Receipt ${b.publicCode}`, left, 56, { align: "right", width: right - left })
-    .text(extra.createdAt.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }), { align: "right", width: right - left })
+    .text(extra.createdAt.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric", timeZone: "Asia/Kolkata" }), { align: "right", width: right - left })
     .moveDown(2);
 
   doc
@@ -171,7 +179,7 @@ export async function generateInvoicePdf(token: string): Promise<Buffer | null> 
   doc
     .fontSize(10).fillColor(MUTED)
     .text(
-      extra.razorpayPaymentId ? `Payment reference: ${extra.razorpayPaymentId}` : "Paid in cash at the box office",
+      paymentLine({ status: b.status, upiRef: b.upiRef, razorpayPaymentId: extra.razorpayPaymentId }),
       left, y + 16,
     )
     .text("GSTIN: not registered", left);

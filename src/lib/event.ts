@@ -17,10 +17,16 @@ export const EVENT = {
   /** Per-person entry fee shown in copy; the charged price comes from the Tiers admin page. */
   entryFee: "from ₹300",
   gatesOpen: "5:30 pm",
-  /** The organizer's own Google Maps link for the venue; the "Open in Google Maps" button uses it. */
-  mapLink: "https://maps.app.goo.gl/CFf6ixnCfhpKEuNt6",
-  /** What the embedded map searches for. Use "lat,lng" instead to pin the exact spot. */
-  mapQuery: "St. Michael's Parish Hall, Vazhakkala",
+  /** Full postal address, as Google Maps lists it. */
+  address: "Civil Line Road, Chembumukku, Vazhakkala, Kochi, Kerala 682021",
+  /**
+   * Opens the hall's own Google Maps listing in the app or the browser. The place ID pins the exact
+   * hall; without it, or the city, Google can pick a St. Michael's hall in another country.
+   */
+  mapLink:
+    "https://www.google.com/maps/search/?api=1&query=St.%20Michael%27s%20Parish%20Hall%2C%20Civil%20Line%20Road%2C%20Chembumukku%2C%20Vazhakkala%2C%20Kochi%2C%20Kerala%20682021%2C%20India&query_place_id=ChIJxyVFrP0MCDsRmx4L7ljsS1k",
+  /** What the embedded map searches for. Keep the full address: the hall's name alone is not unique. */
+  mapQuery: "St. Michael's Parish Hall, Civil Line Road, Chembumukku, Vazhakkala, Kochi, Kerala 682021, India",
 } as const;
 
 /** Organiser contact details, shown in the footer and wherever a guest may need help. */

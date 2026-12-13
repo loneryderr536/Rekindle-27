@@ -28,6 +28,7 @@ type Hold = {
 };
 
 const EXPIRED_MESSAGE = "Your hold expired — start again";
+const RESUME_FAILED = "Couldn't load your booking. Check your connection, then refresh this page.";
 /** Wait between attempts while /api/pricing can't be reached. */
 export const PRICING_RETRY_MS = 5000;
 
@@ -68,6 +69,8 @@ export function ConfirmAndPay({ attendee }: { attendee: Attendee | null }) {
   const [notice, setNotice] = useState<Notice | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const holdRef = useRef<Hold | null>(null);
+  /** Opened only to resume a hold: without one there is nothing to show here. */
+  const resumeOnly = useRef(attendee === null);
   /** Clock offset from the pricing response; fallback when /api/holds has no Date header. */
   const priceOffsetRef = useRef(0);
   const checkoutRef = useRef<CheckoutHandle | null>(null);
@@ -128,7 +131,12 @@ export function ConfirmAndPay({ attendee }: { attendee: Attendee | null }) {
       });
       if (cancelled) return;
       if (!res.ok) {
-        if (res.status === 404) clearHoldToken();
+        if (res.status === 404) {
+          clearHoldToken();
+          if (resumeOnly.current) router.replace("/register");
+        } else if (resumeOnly.current) {
+          setNotice({ tone: "error", text: RESUME_FAILED });
+        }
         return;
       }
       const body = (await res.json()) as Omit<Hold, "clockOffsetMs"> & { name: string; email: string; phone: string };
@@ -156,6 +164,7 @@ export function ConfirmAndPay({ attendee }: { attendee: Attendee | null }) {
       setNotice({ tone: "info", text: "Your seats are still on hold. Pay now, or release them to start again." });
     })().catch(() => {
       // Offline: keep the token; the hold expires on its own if it is never resumed.
+      if (!cancelled && resumeOnly.current) setNotice({ tone: "error", text: RESUME_FAILED });
     });
     return () => {
       cancelled = true;

@@ -39,7 +39,7 @@ const STEPS: { bg: string; fg: string; icon: ReactNode; k: string; title: string
   },
   {
     bg: "#FF4520", fg: "#0B1020", k: "03 · THE FLAME", title: "Worship as one",
-    body: "Live worship with Immanuel Henry & Unarv Band — a whole room singing together.",
+    body: "Live worship with Immanuel Henry, Cherry George Cherian & Unarv Band — a whole room singing together.",
     icon: <FlameIcon width={22} height={26} fill="currentColor" />,
   },
   {
@@ -49,14 +49,32 @@ const STEPS: { bg: string; fg: string; icon: ReactNode; k: string; title: string
   },
 ];
 
+const CAUSES: { accent: string; fg: string; title: ReactNode; body: string; points: string[] }[] = [
+  {
+    accent: "#FF4520", fg: "#0B1020", title: <><span className="o26-hiv">HIV</span> Awareness</>,
+    body: "Accurate information and compassion, so that no one living with HIV faces stigma or discrimination.",
+    points: ["Accurate awareness and prevention", "Early testing and responsible health-seeking", "Compassion, and an end to stigma and discrimination"],
+  },
+  {
+    accent: "#F9A90B", fg: "#0B1020", title: "Prevention of Substance Use",
+    body: "Encouraging young people to make informed, healthy choices and resist substance-related harm.",
+    points: ["Informed and healthy choices", "Recognising the importance of early intervention", "Seeking support when it is needed"],
+  },
+  {
+    accent: "#0A5470", fg: "#FDFBF4", title: "Prevention of Sexual Abuse",
+    body: "Promoting personal dignity, consent and safeguarding in every home, church and community.",
+    points: ["Personal dignity and consent", "Awareness of abuse, and safe environments", "Listening to and supporting survivors"],
+  },
+];
+
 const PLAN = [
   {
     href: LINKS.lineup, bg: "#0B1020", fg: "#FDFBF4", kColor: "#F9A90B", k: "01 · LINE-UP", title: "Leading the evening",
-    body: "Immanuel Henry & Unarv Band — worship and live music.", go: "See the line-up",
+    body: "Immanuel Henry, Cherry George Cherian & Unarv Band — worship and live music.", go: "See the line-up",
   },
   {
     href: LINKS.dates, bg: "#0A5470", fg: "#FDFBF4", kColor: "#F9A90B", k: "02 · KEY DATES", title: "Mark your calendar",
-    body: "When registration opens, when it closes, and the night itself.", go: "See key dates",
+    body: "The night itself, the venue, gate time and entry fees.", go: "See key dates",
   },
   {
     href: LINKS.register, bg: "#F9A90B", fg: "#0B1020", kColor: "#0B1020", k: "03 · REGISTRATION", title: "Save your seat",
@@ -79,14 +97,18 @@ export function RekindleSection() {
     <section id="rekindle">
       <div className="o26-wrap">
         <div className="o26-col" style={{ gap: 18 }}>
-          <span className="o26-eyebrow"><FlameIcon />ONE·26 · This year&apos;s theme</span>
+          <span className="o26-eyebrow"><FlameIcon />A music-led social awareness initiative</span>
           <h1 className="o26-h1 o26-ff-fredoka">What is <span className="o26-hot">Rekindle</span>?</h1>
+          <p className="o26-theme o26-ff-fredoka">Lighting Minds. Changing Lives.</p>
           <p className="o26-lead">
-            Rekindle is a call to a generation whose fire for God has grown quiet. Many of us once burned bright — in
-            worship, in prayer, in the Word — and slowly cooled. ONE·26 sets one night apart to stir that flame back to
-            life, together: one nation, one youth, one fire.
+            Rekindle is the ONE·26 Gospel Night, and it is more than a musical celebration. It is a community-driven
+            initiative that uses music, faith, youth engagement and collective responsibility to address three critical
+            challenges facing individuals, families and society: HIV, substance use and sexual abuse.
           </p>
-          <p className="o26-lead">It isn&apos;t a new fire we&apos;re chasing. It&apos;s the one God already placed in you.</p>
+          <p className="o26-lead">
+            It brings together young people, families, church communities and the wider public for an evening of
+            inspiring Gospel music with a meaningful social message.
+          </p>
           <blockquote className="o26-quote o26-ff-fredoka">
             “Stir up the gift of God, which is in thee.”
             <cite className="o26-ff-poppins">2 TIMOTHY 1:6</cite>
@@ -111,6 +133,45 @@ export function RekindleSection() {
             ))}
           </ol>
         </div>
+      </div>
+    </section>
+  );
+}
+
+/** The three social challenges the night raises awareness of. */
+export function CauseSection() {
+  return (
+    <section id="cause" className="o26-wrap" aria-labelledby="cause-h">
+      <div className="o26-cause-head">
+        <span className="o26-eyebrow"><FlameIcon />Why we gather</span>
+        <h2 id="cause-h" className="o26-h2 o26-ff-fredoka">Our initiative focuses on <span className="o26-hot">three things</span></h2>
+      </div>
+      <ol className="o26-cause">
+        {CAUSES.map((c, i) => (
+          <li key={c.accent}>
+            <div className="o26-cause-n o26-ff-fredoka" aria-hidden="true">
+              <span style={{ background: c.accent, color: c.fg }}>{i + 1}</span>
+            </div>
+            <div className="o26-cause-card">
+              <h3 className="o26-ff-fredoka">{c.title}</h3>
+              <p>{c.body}</p>
+              <ul>
+                {c.points.map((point) => <li key={point}>{point}</li>)}
+              </ul>
+            </div>
+          </li>
+        ))}
+      </ol>
+      <div className="o26-cause-foot">
+        <p className="o26-cause-belief o26-ff-fredoka">
+          Awareness should not remain confined to speeches and campaigns. It must reach hearts, influence decisions and{" "}
+          <span>inspire action.</span>
+        </p>
+        <p>
+          With Immanuel Henry, Cherry George Cherian and The Unarv Band, and with the blessings of Rt. Rev. Thomas Mar
+          Timotheos Episcopa, we aspire to create a memorable platform where music becomes a medium for positive social
+          transformation.
+        </p>
       </div>
     </section>
   );
@@ -182,6 +243,7 @@ export function FaqSection() {
               referrerPolicy="no-referrer-when-downgrade"
               allowFullScreen
             />
+            <p className="o26-map-addr"><strong>{EVENT.venue}</strong>{EVENT.address}</p>
             <a className="o26-map-link" href={EVENT.mapLink} target="_blank" rel="noopener noreferrer">
               Open in Google Maps
             </a>

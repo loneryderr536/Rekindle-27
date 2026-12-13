@@ -36,6 +36,11 @@ export function MyBookingCard({ booking, highlight }: { booking: GuestBooking; h
           <ResendMyTicketsButton bookingId={booking.id} />
         </div>
       )}
+      {(booking.status === "verifying" || booking.status === "rejected") && (
+        <Link href={`/booking/${encodeURIComponent(booking.accessToken)}`} className="btn-ghost mt-4 inline-block">
+          View booking
+        </Link>
+      )}
       {booking.status === "pending" && (
         <div className="mt-4">
           <FinishPayingButton accessToken={booking.accessToken} />

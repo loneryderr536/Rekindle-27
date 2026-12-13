@@ -65,3 +65,8 @@ test("resend shows the sent and rate-limit messages", async () => {
   expect(await screen.findByText("Already resent recently. Try again in an hour.")).toBeTruthy();
   vi.unstubAllGlobals();
 });
+
+test.each(["verifying", "rejected"] as const)("%s UPI booking links to its page, where the status is explained", (status) => {
+  render(<MyBookingCard booking={booking({ status })} highlight={false} />);
+  expect(screen.getByRole("link", { name: "View booking" }).getAttribute("href")).toBe("/booking/tok");
+});

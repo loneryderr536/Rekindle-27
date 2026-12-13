@@ -4,8 +4,8 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 export function CancelBookingButton(
-  { bookingId, publicCode, comp, manualRefund = false }:
-  { bookingId: string; publicCode: string; comp: boolean; /** Paid by manual UPI: the admin refunds by hand. */ manualRefund?: boolean },
+  { bookingId, publicCode, comp, refundByHand = null }:
+  { bookingId: string; publicCode: string; comp: boolean; /** Paid by manual UPI or cash: the admin refunds by hand. */ refundByHand?: "upi" | "cash" | null },
 ) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -14,8 +14,8 @@ export function CancelBookingButton(
   async function cancel() {
     const what = comp
       ? "void its tickets and free its seats"
-      : manualRefund
-        ? "void its tickets and free its seats? It was paid by UPI, so you must send the refund back by UPI yourself"
+      : refundByHand
+        ? `void its tickets and free its seats? It was paid ${refundByHand === "upi" ? "by UPI" : "in cash"}, so you must return the money ${refundByHand === "upi" ? "by UPI" : "in cash"} yourself`
         : "void its tickets, free its seats and refund the full amount";
     if (!window.confirm(`Cancel booking ${publicCode}, ${what}?`)) return;
     setBusy(true);
@@ -29,8 +29,8 @@ export function CancelBookingButton(
           text: body?.status === "refunded"
             ? "Booking cancelled and refunded."
             : body?.status === "cancelled"
-              ? manualRefund
-                ? "Booking cancelled and the guest emailed. Remember to refund them by UPI."
+              ? refundByHand
+                ? `Booking cancelled and the guest emailed. Remember to refund them ${refundByHand === "upi" ? "by UPI" : "in cash"}.`
                 : "Booking cancelled. The guest has been emailed."
               : "Booking cancelled. The refund will be retried automatically in a few minutes.",
         });
@@ -48,7 +48,7 @@ export function CancelBookingButton(
   return (
     <div className="space-y-2">
       <button type="button" className="btn-ghost text-danger" disabled={busy} onClick={cancel}>
-        {busy ? "Cancelling..." : comp ? "Cancel comp" : manualRefund ? "Cancel booking" : "Cancel & refund"}
+        {busy ? "Cancelling..." : comp ? "Cancel comp" : refundByHand ? "Cancel booking" : "Cancel & refund"}
       </button>
       {note && (
         <p role="status" className={note.ok ? "text-sm text-muted" : "text-sm text-danger"}>

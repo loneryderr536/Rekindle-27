@@ -9,6 +9,9 @@ export const adminRole = pgEnum("admin_role", ["admin", "scanner"]);
 export const outboxKind = pgEnum("outbox_kind", ["tickets", "refund_notice", "cancellation", "payment_rejected"]);
 export const outboxStatus = pgEnum("outbox_status", ["pending", "sent", "failed"]);
 
+// Every table has row level security on and no policies: Supabase exposes the public schema to anyone with
+// the (public) publishable key, so this is what keeps bookings private. The app connects as the owner,
+// which RLS does not restrict. Add `.enableRLS()` to any new table.
 const id = () => uuid("id").primaryKey().defaultRandom();
 const tstz = (name: string) => timestamp(name, { withTimezone: true });
 const createdAt = () => tstz("created_at").notNull().defaultNow();
@@ -23,7 +26,7 @@ export const tiers = pgTable(
     sortOrder: integer("sort_order").notNull().default(0),
   },
   (t) => [check("tiers_price_paise_positive", sql`${t.pricePaise} > 0`)],
-);
+).enableRLS();
 
 export const bookings = pgTable(
   "bookings",
@@ -70,7 +73,7 @@ export const bookings = pgTable(
     // Rejected bookings always carry a reason, so this skips them without naming the new enum value.
     uniqueIndex("bookings_upi_ref_active_uq").on(t.upiRef).where(sql`${t.rejectionReason} IS NULL`),
   ],
-);
+).enableRLS();
 
 export const discountCodes = pgTable(
   "discount_codes",
@@ -89,7 +92,7 @@ export const discountCodes = pgTable(
     check("discount_codes_percent_range", sql`${t.percent} BETWEEN 1 AND 99`),
     check("discount_codes_max_uses_positive", sql`${t.maxUses} IS NULL OR ${t.maxUses} > 0`),
   ],
-);
+).enableRLS();
 
 export const seats = pgTable(
   "seats",
@@ -111,7 +114,7 @@ export const seats = pgTable(
     index("seats_status_held_until_idx").on(t.status, t.heldUntil),
     index("seats_section_row_number_idx").on(t.section, t.row, t.number),
   ],
-);
+).enableRLS();
 
 export const bookingItems = pgTable(
   "booking_items",
@@ -126,7 +129,7 @@ export const bookingItems = pgTable(
     check("booking_items_price_paise_nonneg", sql`${t.pricePaise} >= 0`),
     index("booking_items_booking_id_idx").on(t.bookingId),
   ],
-);
+).enableRLS();
 
 export const adminUsers = pgTable("admin_users", {
   id: id(),
@@ -134,7 +137,7 @@ export const adminUsers = pgTable("admin_users", {
   passwordHash: text("password_hash").notNull(),
   role: adminRole("role").notNull(),
   createdAt: createdAt(),
-});
+}).enableRLS();
 
 export const tickets = pgTable(
   "tickets",
@@ -148,13 +151,13 @@ export const tickets = pgTable(
     gate: text("gate"),
   },
   (t) => [index("tickets_booking_id_idx").on(t.bookingId)],
-);
+).enableRLS();
 
 export const adminSessions = pgTable("admin_sessions", {
   id: text("id").primaryKey(),
   adminUserId: uuid("admin_user_id").notNull().references(() => adminUsers.id),
   expiresAt: tstz("expires_at").notNull(),
-});
+}).enableRLS();
 
 export const auditLog = pgTable("audit_log", {
   id: id(),
@@ -162,7 +165,7 @@ export const auditLog = pgTable("audit_log", {
   action: text("action").notNull(),
   details: jsonb("details"),
   createdAt: createdAt(),
-});
+}).enableRLS();
 
 export const emailOutbox = pgTable(
   "email_outbox",
@@ -177,7 +180,7 @@ export const emailOutbox = pgTable(
     sentAt: tstz("sent_at"),
   },
   (t) => [index("email_outbox_booking_id_idx").on(t.bookingId)],
-);
+).enableRLS();
 
 export const webhookEvents = pgTable("webhook_events", {
   id: id(),
@@ -185,7 +188,7 @@ export const webhookEvents = pgTable("webhook_events", {
   eventType: text("event_type").notNull(),
   payload: jsonb("payload").notNull(),
   receivedAt: tstz("received_at").notNull().defaultNow(),
-});
+}).enableRLS();
 
 export const rateLimits = pgTable(
   "rate_limits",
@@ -195,7 +198,7 @@ export const rateLimits = pgTable(
     count: integer("count").notNull().default(0),
   },
   (t) => [primaryKey({ columns: [t.key, t.windowStart] })],
-);
+).enableRLS();
 
 export type Tier = typeof tiers.$inferSelect;
 export type Seat = typeof seats.$inferSelect;

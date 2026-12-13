@@ -98,7 +98,7 @@ export default async function RegisterPage() {
             </div>
             <div style={{ flexGrow: 1, minHeight: 12 }} />
             <div style={{ padding: "18px 20px", borderRadius: 20, background: "rgba(253, 251, 244, 0.1)", fontSize: 15, lineHeight: 1.6 }}>
-              Leading the evening: <strong style={{ fontWeight: 600 }}>Immanuel Henry &amp; Unarv Band</strong>.{" "}
+              Leading the evening: <strong style={{ fontWeight: 600 }}>Immanuel Henry, Cherry George Cherian &amp; Unarv Band</strong>.{" "}
               <Link href={LINKS.lineup} style={{ color: "#F9A90B", fontWeight: 600 }}>See the line-up</Link>
             </div>
           </div>

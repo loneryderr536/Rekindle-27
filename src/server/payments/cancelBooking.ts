@@ -35,7 +35,7 @@ export async function cancelBooking(bookingId: string, adminUserId: string): Pro
         FROM bookings WHERE id = ${bookingId} FOR UPDATE`);
     const b = rows[0];
     if (!b) throw new AppError("NOT_FOUND", "Booking not found", 404);
-    if (b.status !== "comp" && (b.status !== "paid" || (!b.payment_id && !b.upi_ref))) {
+    if (b.status !== "comp" && b.status !== "paid") {
       throw new AppError("NOT_CANCELLABLE", "Only confirmed bookings can be cancelled", 409);
     }
     const { rows: scanned } = await tx.execute(sql`
@@ -52,13 +52,13 @@ export async function cancelBooking(bookingId: string, adminUserId: string): Pro
       return "cancelled";
     }
     if (!b.payment_id) {
-      // Paid by manual UPI: there is no gateway to refund through. The admin sends the money back by
-      // UPI themselves; the amount is recorded and the guest gets the cancellation email.
+      // Paid by manual UPI or in cash: there is no gateway to refund through. The admin gives the money
+      // back themselves; the amount is recorded and the guest gets the cancellation email.
       await tx.execute(sql`
         UPDATE bookings SET status = 'cancelled', refund_amount_paise = amount_paise WHERE id = ${bookingId}`);
       await tx.execute(sql`
         INSERT INTO email_outbox (booking_id, kind, status) VALUES (${bookingId}, 'cancellation', 'pending')`);
-      await logAudit(adminUserId, "cancel_upi_booking", {
+      await logAudit(adminUserId, b.upi_ref ? "cancel_upi_booking" : "cancel_cash_sale", {
         bookingId, publicCode: b.public_code, utr: b.upi_ref, refundManuallyPaise: b.amount_paise,
       }, tx);
       return "cancelled";

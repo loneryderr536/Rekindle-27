@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 
-const REVEAL = '#rekindle > div > *,#steps > li,#about > div,#stats > div,#plan > div,#faq h2,#faq [role="img"],#faq details';
+const REVEAL = '#rekindle > div > *,#steps > li,#cause > div,.o26-cause > li,#about > div,#stats > div,#plan > div,#faq h2,#faq [role="img"],#faq details';
 
 /**
  * Sections rise into view with CSS scroll-driven animations (landing.css). Browsers without

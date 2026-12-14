@@ -4,11 +4,15 @@ import { BookingsTable } from "@/components/BookingsTable";
 import { formatInr } from "@/lib/money";
 import { getDashboard } from "@/server/admin/dashboard";
 import { listEmailProblems } from "@/server/admin/emails";
+import { formatIst } from "@/lib/istTime";
 import { requireAdminPage } from "@/server/auth/guard";
+import { staleJobs } from "@/server/jobs/health";
 import { countPaymentQueue } from "@/server/payments/upiManual";
 
 export const metadata: Metadata = { title: "Dashboard", robots: { index: false } };
 export const dynamic = "force-dynamic";
+
+const JOB_LABEL = { cleanup: "Expired bookings", outbox: "Emails" };
 
 const TOOLS = [
   { href: "/admin/payments", label: "Payments", desc: "Verify UPI payments against the bank, issue tickets." },
@@ -24,7 +28,7 @@ const TOOLS = [
 
 export default async function AdminHome() {
   await requireAdminPage(["admin"]);
-  const [d, waiting, emails] = await Promise.all([getDashboard(), countPaymentQueue(), listEmailProblems()]);
+  const [d, waiting, emails, stale] = await Promise.all([getDashboard(), countPaymentQueue(), listEmailProblems(), staleJobs()]);
   const failedEmails = emails.filter((e) => e.status === "failed").length;
   return (
     <main className="o26-admin-page space-y-8">
@@ -44,6 +48,16 @@ export default async function AdminHome() {
           </span>
           <span className="btn-primary shrink-0">Verify now</span>
         </Link>
+      )}
+
+      {stale.length > 0 && (
+        <div role="status" className="o26-card p-6 ring-2 ring-danger">
+          <p className="font-display m-0 text-xl font-bold">Background jobs are not running</p>
+          <p className="mb-0 mt-1 text-sm text-muted">
+            Emails and expired bookings may be delayed. Last run:{" "}
+            {stale.map((j) => `${JOB_LABEL[j.name]}: ${j.lastOkAt ? formatIst(j.lastOkAt) : "never"}`).join(" · ")}
+          </p>
+        </div>
       )}
 
       {failedEmails > 0 && (

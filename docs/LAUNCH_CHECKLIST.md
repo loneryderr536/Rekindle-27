@@ -61,10 +61,10 @@ Two Supabase projects: **rekindle-dev** (localhost and Vercel previews) and **re
 
 ## 6. Scheduled jobs
 
-The app needs three jobs calling `GET`/`POST` on its cron URLs: `/api/cron/cleanup` every 5 minutes, `/api/cron/reconcile` every 3 minutes, `/api/cron/outbox` every minute. This project is on Vercel Hobby, so `vercel.json` has no crons (Hobby rejects deploys with sub-daily crons) and an external scheduler runs them. On Pro, add them back to `vercel.json` under `"crons"`.
+With manual UPI payments the app needs two jobs calling `GET`/`POST` on its cron URLs: `/api/cron/cleanup` every 5 minutes and `/api/cron/outbox` every minute. `/api/cron/reconcile` (every 3 minutes) is only for `PAYMENT_MODE=razorpay`. The admin dashboard shows a warning when a job has not run for 15 minutes. This project is on Vercel Hobby, so `vercel.json` has no crons (Hobby rejects deploys with sub-daily crons) and an external scheduler runs them. On Pro, add them back to `vercel.json` under `"crons"`.
 
 - [ ] **Vercel Pro**: crons are listed in the project's Cron Jobs tab and show recent runs. Vercel Hobby only allows daily crons, so on Hobby this does not work.
-- [ ] **Or** an external scheduler (e.g. cron-job.org) calls the three URLs with header `x-cron-secret: <CRON_SECRET>` at `*/5`, `*/3` and `* * * * *`; each returns 200.
+- [ ] **Or** an external scheduler (e.g. cron-job.org) calls the URLs above with header `x-cron-secret: <CRON_SECRET>`; each returns 200 and the dashboard warning disappears.
 - [ ] If hosted on a VPS instead of Vercel: the reverse proxy (e.g. Caddy) sets `X-Forwarded-For`. Rate limits trust its first hop, so a proxy that does not set it lets clients spoof their IP.
 
 ## 7. Rehearsals

@@ -46,7 +46,7 @@ export async function POST(req: Request): Promise<Response> {
     // No sign-in: identity is whatever was typed on /register, same as any other guest checkout.
     // Turnstile plus the per-IP limit above are the abuse controls for this route.
     const upi = env.PAYMENT_MODE === "upi";
-    const hold = await createHold({ ...input, clientIp: ip, holdMinutes: upi ? UPI_HOLD_MINUTES : undefined });
+    const hold = await createHold({ ...input, clientIp: ip, holdMinutes: upi ? UPI_HOLD_MINUTES : undefined, replaceUnpaidHold: upi });
 
     if (upi) {
       // Manual UPI: no gateway order. The guest pays on their booking page and submits the UTR there.

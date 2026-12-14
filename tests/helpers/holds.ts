@@ -4,6 +4,8 @@ import { db } from "@/db/client";
 import { bookings, seats } from "@/db/schema";
 import { randomToken } from "@/lib/random";
 import { createHold } from "@/server/holds/createHold";
+import { confirmBooking } from "@/server/payments/confirmBooking";
+import { seedVenue } from "./db";
 
 export const guest = { name: "Asha Rao", email: "asha@example.com", phone: "+919876543210" };
 
@@ -27,6 +29,14 @@ export async function holdWithOrder(seatIds: string[], who: { name: string; emai
   const orderId = `order_test_${randomToken(9)}`;
   await db.update(bookings).set({ razorpayOrderId: orderId }).where(eq(bookings.id, hold.bookingId));
   return { ...hold, orderId };
+}
+
+/** A fresh venue with one paid booking of `n` seats. */
+export async function paidBooking(n = 2, who: { name: string; email: string; phone: string } = guest) {
+  const { seats: all } = await seedVenue();
+  const h = await holdWithOrder(all.slice(0, n).map((s) => s.id), who);
+  await confirmBooking({ orderId: h.orderId, paymentId: `pay_${h.orderId}`, amountPaise: h.amountPaise });
+  return h;
 }
 
 /** Stable uuid per email, so the same guest keeps one identity across requests. */

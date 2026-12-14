@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { CancelBookingButton } from "@/components/CancelBookingButton";
+import { DeleteBookingButton } from "@/components/DeleteBookingButton";
 import { PaymentDecision } from "@/components/PaymentDecision";
 import { ResendTicketsButton } from "@/components/ResendTicketsButton";
 import { bookingStatusLabel } from "@/lib/bookingStatus";
@@ -91,6 +92,9 @@ export default async function AdminBookingDetail({ params }: PageProps<"/admin/b
         <ResendTicketsButton bookingId={b.id} disabled={!resendable} />
         {(b.status === "paid" || b.status === "comp") && (
           <CancelBookingButton bookingId={b.id} publicCode={b.publicCode} comp={b.status === "comp"} refundByHand={b.refundByHand} />
+        )}
+        {b.deletable && (
+          <DeleteBookingButton bookingId={b.id} publicCode={b.publicCode} name={b.name} backTo="/admin/bookings" />
         )}
       </div>
     </main>

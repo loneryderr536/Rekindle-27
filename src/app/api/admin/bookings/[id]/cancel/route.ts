@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { jsonError } from "@/lib/errors";
 import { requireRole } from "@/server/auth/guard";
+import { kickBackup } from "@/server/backup/kickBackup";
 import { kickOutbox } from "@/server/email/kickOutbox";
 import { cancelBooking } from "@/server/payments/cancelBooking";
 import { getGateway } from "@/server/payments/gateway";
@@ -26,6 +27,7 @@ export async function POST(req: Request, ctx: RouteContext<"/api/admin/bookings/
       }
     }
     if (refunded || status === "cancelled") kickOutbox();
+    kickBackup();
     return Response.json({ ok: true, status: refunded ? "refunded" : status });
   } catch (e) {
     return jsonError(e);

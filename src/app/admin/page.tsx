@@ -12,7 +12,7 @@ import { countPaymentQueue } from "@/server/payments/upiManual";
 export const metadata: Metadata = { title: "Dashboard", robots: { index: false } };
 export const dynamic = "force-dynamic";
 
-const JOB_LABEL = { cleanup: "Expired bookings", outbox: "Emails" };
+const JOB_LABEL = { cleanup: "Expired bookings", outbox: "Emails", backup: "Booking backup" };
 
 const TOOLS = [
   { href: "/admin/payments", label: "Payments", desc: "Verify UPI payments against the bank, issue tickets." },
@@ -54,7 +54,7 @@ export default async function AdminHome() {
         <div role="status" className="o26-card p-6 ring-2 ring-danger">
           <p className="font-display m-0 text-xl font-bold">Background jobs are not running</p>
           <p className="mb-0 mt-1 text-sm text-muted">
-            Emails and expired bookings may be delayed. Last run:{" "}
+            Emails, expired bookings or the booking backup may be delayed. Last run:{" "}
             {stale.map((j) => `${JOB_LABEL[j.name]}: ${j.lastOkAt ? formatIst(j.lastOkAt) : "never"}`).join(" · ")}
           </p>
         </div>

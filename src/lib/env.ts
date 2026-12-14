@@ -18,6 +18,12 @@ const envSchema = z.object({
    */
   GMAIL_USER: z.string().email().optional(),
   GMAIL_APP_PASSWORD: z.string().optional(),
+  /**
+   * Booking copy in Google Sheets (docs/backup/SETUP.md); off unless both are set. Plain strings: a
+   * mistake here must only stop the backup, never the whole site.
+   */
+  BACKUP_SHEET_URL: z.string().optional(),
+  BACKUP_SHEET_SECRET: z.string().optional(),
   TURNSTILE_SECRET: secret,
   NEXT_PUBLIC_TURNSTILE_SITE_KEY: secret,
   CRON_SECRET: secret,

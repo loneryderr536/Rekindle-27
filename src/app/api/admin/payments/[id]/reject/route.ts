@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { jsonError } from "@/lib/errors";
 import { requireRole } from "@/server/auth/guard";
+import { kickBackup } from "@/server/backup/kickBackup";
 import { kickOutbox } from "@/server/email/kickOutbox";
 import { readJson } from "@/server/scan/readJson";
 import { rejectUpiPayment } from "@/server/payments/upiManual";
@@ -19,6 +20,7 @@ export async function POST(req: Request, ctx: RouteContext<"/api/admin/payments/
     const { reason } = Body.parse(await readJson(req));
     await rejectUpiPayment(id, session.adminUserId, reason);
     kickOutbox();
+    kickBackup();
     return Response.json({ ok: true, status: "rejected" });
   } catch (e) {
     return jsonError(e);

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { jsonError } from "@/lib/errors";
 import { requireRole } from "@/server/auth/guard";
+import { kickBackup } from "@/server/backup/kickBackup";
 import { kickOutbox } from "@/server/email/kickOutbox";
 import { approveUpiPayment } from "@/server/payments/upiManual";
 
@@ -16,6 +17,7 @@ export async function POST(req: Request, ctx: RouteContext<"/api/admin/payments/
     const { id } = Params.parse(await ctx.params);
     await approveUpiPayment(id, session.adminUserId);
     kickOutbox();
+    kickBackup();
     return Response.json({ ok: true, status: "paid" });
   } catch (e) {
     return jsonError(e);

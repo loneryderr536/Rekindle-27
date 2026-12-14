@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { jsonError } from "@/lib/errors";
+import { kickBackup } from "@/server/backup/kickBackup";
 import { submitUpiPayment } from "@/server/payments/upiManual";
 import { readJson } from "@/server/scan/readJson";
 import { clientIp } from "@/server/security/clientIp";
@@ -28,7 +29,9 @@ export async function POST(req: Request): Promise<Response> {
     const token = createHash("sha256").update(input.accessToken).digest("hex");
     const perBooking = await rateLimit(`upi-submit:token:${token}`, BOOKING_LIMIT, WINDOW_SECONDS);
     if (!perBooking.ok) return tooManyRequests(perBooking.retryAfter, TOO_MANY);
-    return Response.json(await submitUpiPayment(input));
+    const result = await submitUpiPayment(input);
+    kickBackup();
+    return Response.json(result);
   } catch (e) {
     return jsonError(e);
   }

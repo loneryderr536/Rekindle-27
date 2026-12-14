@@ -190,6 +190,13 @@ export const jobRuns = pgTable("job_runs", {
   lastOkAt: tstz("last_ok_at").notNull(),
 }).enableRLS();
 
+/** What was last copied to the Google Sheet for each booking, so only changes are sent again. */
+export const bookingBackups = pgTable("booking_backups", {
+  bookingId: uuid("booking_id").primaryKey().references(() => bookings.id),
+  rowHash: text("row_hash").notNull(),
+  backedUpAt: tstz("backed_up_at").notNull(),
+}).enableRLS();
+
 export const webhookEvents = pgTable("webhook_events", {
   id: id(),
   razorpayEventId: text("razorpay_event_id").notNull().unique(),

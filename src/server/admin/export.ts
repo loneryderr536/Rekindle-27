@@ -3,11 +3,16 @@ import { db } from "@/db/client";
 
 export const CSV_HEADER = "booking_code,status,name,email,phone,ticket,price_inr,paid_at,checked_in_at";
 
-/** Quotes when needed and neutralises spreadsheet formulas (CSV injection). */
-export function csvField(value: string): string {
+/** Stops a spreadsheet from running guest-typed text as a formula (CSV injection). */
+export function neutraliseFormula(value: string): string {
   // A plus followed only by digits (our normalised phones) cannot be a formula.
   const risky = /^[=+\-@\t\r]/.test(value) && !/^\+\d+$/.test(value);
-  const safe = risky ? `'${value}` : value;
+  return risky ? `'${value}` : value;
+}
+
+/** Quotes when needed and neutralises spreadsheet formulas. */
+export function csvField(value: string): string {
+  const safe = neutraliseFormula(value);
   return /[,"\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }
 

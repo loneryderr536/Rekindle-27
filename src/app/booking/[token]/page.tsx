@@ -13,7 +13,7 @@ import { bookingStatusLabel } from "@/lib/bookingStatus";
 import { CONTACT, EVENT } from "@/lib/event";
 import { env } from "@/lib/env";
 import { formatInr } from "@/lib/money";
-import { UPI_PAY_LINK, VERIFY_WITHIN_HOURS } from "@/lib/upi";
+import { BANK_QR, bankQrWithAmount, VERIFY_WITHIN_HOURS } from "@/lib/upi";
 import { getBookingByAccessToken } from "@/server/tickets/loadBooking";
 import { ticketsVisible } from "@/server/tickets/visibility";
 import { postPaymentRedirect } from "./postPaymentRedirect";
@@ -49,9 +49,11 @@ export default async function BookingPage({
   // Manual UPI: an unpaid (or just-expired) booking is paid right here, by QR + UTR.
   const payHere = upi && (b.status === "pending" || b.status === "expired");
   const wide = payHere || showTickets || b.status === "verifying";
-  const upiQr = payHere
-    ? await QRCode.toDataURL(UPI_PAY_LINK, { errorCorrectionLevel: "M", margin: 1, width: 464, color: { dark: "#0B1020", light: "#FFFFFF" } })
-    : "";
+  const qrImage = (text: string) =>
+    QRCode.toDataURL(text, { errorCorrectionLevel: "M", margin: 2, width: 464, color: { dark: "#0B1020", light: "#FFFFFF" } });
+  const [amountQr, bankQr] = payHere
+    ? await Promise.all([qrImage(bankQrWithAmount(b.amountPaise)), qrImage(BANK_QR)])
+    : ["", ""];
 
   return (
     <BrandPage dark={showTickets || b.status === "verifying" ? "ticket" : undefined}>
@@ -180,7 +182,8 @@ export default async function BookingPage({
             publicCode={b.publicCode}
             amountPaise={b.amountPaise}
             holdExpiresAt={b.status === "pending" ? b.holdExpiresAt.toISOString() : null}
-            qrDataUrl={upiQr}
+            qrDataUrl={amountQr}
+            bankQrDataUrl={bankQr}
           />
         )}
 

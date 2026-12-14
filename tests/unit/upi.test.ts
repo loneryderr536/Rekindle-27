@@ -1,17 +1,35 @@
 import { expect, test } from "vitest";
-import { isValidUtr, UPI_PAY_LINK as link, UPI_PAYEE, upiAmountLink, upiAppLink } from "@/lib/upi";
+import { BANK_QR, bankQrWithAmount, isValidUtr, UPI_PAYEE, upiAppLink, upiPayLink } from "@/lib/upi";
 
-test("the pay link is the bank's signed QR content, untouched (any change, even an amount, breaks `sign`)", () => {
-  expect(link).toBe(
-    "upi://pay?pa=QR918921173299-0439@unionbankofindia&pn=CHRISTOS%20MARTHOMA%20YUVAJANA%20SAKHYAM,%20KAKKANAD&cu=INR&tr=FINACLE_QRCODE&mc=0000&mode=02&purpose=00&sign=MEYCIQCTuZSRdbhp15qKlEgLhYYmJAQt8k3xb9mU0ButhpdQXAIhAJHqH2fAdgjPCUZ7l1Awng0Cl8G5fr/qqyukTkujcuMW",
-  );
-  expect(link).toContain(`pa=${UPI_PAYEE.vpa}&`);
+const link = upiPayLink({ amountPaise: 60000, publicCode: "N2CF7G" });
+
+/** Reads an EMVCo QR's tag/length/value fields. */
+function fields(qr: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (let i = 0; i < qr.length; ) {
+    const n = Number(qr.slice(i + 2, i + 4));
+    out[qr.slice(i, i + 2)] = qr.slice(i + 4, i + 4 + n);
+    i += 4 + n;
+  }
+  return out;
+}
+
+test("the QR is the bank's business QR with only the amount and checksum changed", () => {
+  const { "63": oldCrc, ...bank } = fields(BANK_QR);
+  const { "63": crc, "54": amount, ...rest } = fields(bankQrWithAmount(60000));
+  expect(oldCrc).toBe("22f5");
+  expect(amount).toBe("600.00");
+  expect(rest).toEqual(bank);
+  expect(bank["26"]).toContain(UPI_PAYEE.vpa);
+  expect(bank["59"]).toBe(UPI_PAYEE.name);
+  expect(bank["52"]).toBe(UPI_PAYEE.mcc);
+  expect(crc).toBe("0448");
 });
 
-test("the button link fills in payee, amount and booking code, and never claims the bank's signature", () => {
-  expect(upiAmountLink({ amountPaise: 60000, publicCode: "N2CF7G" })).toBe(
-    "upi://pay?pa=QR918921173299-0439%40unionbankofindia&pn=CHRISTOS%20MARTHOMA%20YUVAJANA%20SAKHYAM%2C%20KAKKANAD&am=600.00&cu=INR&tn=ONE26%20N2CF7G",
-  );
+test("the button link pays the business account, with or without the amount", () => {
+  expect(link).toBe("upi://pay?pa=91359801%40ubin&pn=CHRISTOS&mc=8351&am=600.00&cu=INR&tn=ONE26%20N2CF7G");
+  expect(upiPayLink({ amountPaise: null, publicCode: "N2CF7G" })).toBe(
+    "upi://pay?pa=91359801%40ubin&pn=CHRISTOS&mc=8351&cu=INR&tn=ONE26%20N2CF7G");
 });
 
 test("Android app links are intents naming the app's package, so WhatsApp can't take them", () => {

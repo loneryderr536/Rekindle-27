@@ -38,7 +38,7 @@ afterEach(() => {
 });
 
 const panel = (holdExpiresAt: string | null = new Date(Date.now() + 600_000).toISOString()) =>
-  render(<UpiPayPanel accessToken="tok" publicCode="ABC123" amountPaise={80000} holdExpiresAt={holdExpiresAt} qrDataUrl="data:," />);
+  render(<UpiPayPanel accessToken="tok" publicCode="ABC123" amountPaise={80000} holdExpiresAt={holdExpiresAt} qrDataUrl="data:,amount" bankQrDataUrl="data:,bank" />);
 
 async function fillUtr(utr: string) {
   await userEvent.type(screen.getByLabelText(/^UTR/), utr);
@@ -46,17 +46,16 @@ async function fillUtr(utr: string) {
   await userEvent.click(screen.getByRole("button", { name: "Submit for verification" }));
 }
 
-test("UPI: app buttons carry the total; after a limit error they switch to the bank's signed link", async () => {
+test("UPI: the QR and app buttons carry the total; after an app error both switch to no amount", async () => {
   panel();
   const hrefs = () => ["GPay", "PhonePe", "Paytm", "Other UPI app"].map((name) => screen.getByRole("link", { name }).getAttribute("href"));
-  for (const h of hrefs()) expect(h).toMatch(/&am=800\.00&/);
-  expect(screen.getByText(/If you scan the QR, enter exactly ₹800/)).toBeTruthy();
-  await userEvent.click(screen.getByRole("button", { name: /limit error/ }));
-  for (const h of hrefs()) {
-    expect(h).toMatch(/&sign=/);
-    expect(h).not.toMatch(/&am=/);
-  }
-  expect(screen.getByText(/Tap your app again and enter exactly ₹800/)).toBeTruthy();
+  const qr = () => screen.getByAltText(/UPI QR code/).getAttribute("src");
+  for (const h of hrefs()) expect(h).toMatch(/pa=91359801%40ubin&.*&am=800\.00&/);
+  expect(qr()).toBe("data:,amount");
+  await userEvent.click(screen.getByRole("button", { name: /App shows an error/ }));
+  for (const h of hrefs()) expect(h).not.toMatch(/&am=/);
+  expect(qr()).toBe("data:,bank");
+  expect(screen.getByText(/Enter exactly ₹800/)).toBeTruthy();
 });
 
 test("UPI: a wrong-length UTR is caught before anything is sent", async () => {

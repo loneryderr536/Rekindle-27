@@ -4,9 +4,11 @@
  * Safe to import from client components (no secrets here: a UPI ID is printed on the bank's QR).
  */
 export const UPI_PAYEE = {
-  /** The UPI ID printed on the Union Bank of India QR. */
-  vpa: "QR918921173299-0439@unionbankofindia",
-  name: "CHRISTOS MARTHOMA YUVAJANA SAKHYAM, KAKKANAD",
+  /** The UPI ID printed on the Union Bank of India business QR. */
+  vpa: "91359801@ubin",
+  name: "CHRISTOS",
+  /** Merchant category code the bank registered (tag 52 of the QR). */
+  mcc: "8351",
   bank: "Union Bank of India",
 } as const;
 
@@ -29,28 +31,44 @@ export function isValidUtr(raw: string): boolean {
 }
 
 /**
- * The exact content of the bank's own QR (decoded from public/payment/union-bank-upi-qr.jpg).
- * `sign` is the bank's signature over everything before it, so nothing here may be added, removed,
- * re-ordered or re-encoded: not even the amount. We used to build an unsigned link with the amount
- * filled in, and UPI apps refused larger payments on it with a "bank limit" error. Whoever scans it
- * types the amount, and the admin checks it against the bank statement.
+ * The exact content of the bank's business QR (BharatQR / EMVCo format: 2-digit tag, 2-digit length,
+ * value). It carries no amount. Tag 63 at the end is a checksum, not a bank signature, so an amount
+ * may be added as long as the checksum is recalculated.
  */
-export const UPI_PAY_LINK =
-  "upi://pay?pa=QR918921173299-0439@unionbankofindia&pn=CHRISTOS%20MARTHOMA%20YUVAJANA%20SAKHYAM,%20KAKKANAD&cu=INR&tr=FINACLE_QRCODE&mc=0000&mode=02&purpose=00&sign=MEYCIQCTuZSRdbhp15qKlEgLhYYmJAQt8k3xb9mU0ButhpdQXAIhAJHqH2fAdgjPCUZ7l1Awng0Cl8G5fr/qqyukTkujcuMW";
+export const BANK_QR =
+  "0002010102110216427919091359801204165577940913598016061661006909135980110826UBIN053854038540201001043926390010A000000524011391359801@ubin02041.005204835153033565802IN5908CHRISTOS6012THRIKKAKKARA610668203062260010A000000524070891359801630422f5";
+
+/** CRC-16/CCITT-FALSE, the checksum EMVCo QR codes end with. */
+function crc16(text: string): string {
+  let crc = 0xffff;
+  for (let i = 0; i < text.length; i++) {
+    crc ^= text.charCodeAt(i) << 8;
+    for (let bit = 0; bit < 8; bit++) crc = (crc & 0x8000 ? (crc << 1) ^ 0x1021 : crc << 1) & 0xffff;
+  }
+  return crc.toString(16).toUpperCase().padStart(4, "0");
+}
+
+const rupees = (amountPaise: number) => (amountPaise / 100).toFixed(2);
+
+/** The bank's QR with the total added (tag 54, which goes right after the currency, tag 53). */
+export function bankQrWithAmount(amountPaise: number): string {
+  const amount = rupees(amountPaise);
+  const currency = "5303356";
+  const at = BANK_QR.indexOf(currency) + currency.length;
+  const field = `54${String(amount.length).padStart(2, "0")}${amount}`;
+  const body = BANK_QR.slice(0, at) + field + BANK_QR.slice(at, -4); // keeps "6304", drops the old checksum
+  return body + crc16(body);
+}
 
 /**
- * A link with the amount and booking code filled in, for the "pay on this phone" buttons only. It is
- * NOT signed by the bank (only the bank can sign an amount), so an app may refuse larger payments on
- * it; the pay panel then offers the same buttons with UPI_PAY_LINK.
+ * A `upi://pay` link to the business account for the "pay on this phone" buttons. With an amount it
+ * opens the app ready to pay; without one the guest types the total (the pay panel's fallback).
  */
-export function upiAmountLink(p: { amountPaise: number; publicCode: string }): string {
-  const params = new URLSearchParams({
-    pa: UPI_PAYEE.vpa,
-    pn: UPI_PAYEE.name,
-    am: (p.amountPaise / 100).toFixed(2),
-    cu: "INR",
-    tn: `ONE26 ${p.publicCode}`,
-  });
+export function upiPayLink(p: { amountPaise: number | null; publicCode: string }): string {
+  const params = new URLSearchParams({ pa: UPI_PAYEE.vpa, pn: UPI_PAYEE.name, mc: UPI_PAYEE.mcc });
+  if (p.amountPaise !== null) params.set("am", rupees(p.amountPaise));
+  params.set("cu", "INR");
+  params.set("tn", `ONE26 ${p.publicCode}`);
   // URLSearchParams writes spaces as "+", which some UPI apps show literally; %20 is read by all.
   return `upi://pay?${params.toString().replace(/\+/g, "%20")}`;
 }

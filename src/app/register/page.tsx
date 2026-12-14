@@ -4,6 +4,7 @@ import { AttendeeForm } from "@/components/AttendeeForm";
 import { BrandPage, RegisterSteps } from "@/components/landing/BrandPage";
 import { LINKS } from "@/components/landing/links";
 import { CONTACT, EVENT } from "@/lib/event";
+import { isDatabaseDown } from "@/db/isDatabaseDown";
 import { formatInr } from "@/lib/money";
 import { passLook, type PassOption } from "@/lib/passes";
 import { VERIFY_WITHIN_HOURS } from "@/lib/upi";
@@ -35,7 +36,11 @@ function Icon({ children }: { children: React.ReactNode }) {
 }
 
 export default async function RegisterPage() {
-  const passes = await listPassOptions().catch(() => [] as PassOption[]);
+  const passes = await listPassOptions().catch((e: unknown) => {
+    // No booking can be made while the database is down, so say so (error.tsx) instead of showing a form without passes.
+    if (isDatabaseDown(e)) throw e;
+    return [] as PassOption[];
+  });
   return (
     <BrandPage current="register">
       <section className="o26-navy" style={{ position: "relative", borderRadius: "0 0 48px 48px", padding: "clamp(36px, 5vw, 64px) 0 clamp(120px, 14vw, 180px)" }}>

@@ -37,6 +37,7 @@ test("hold error codes map to friendly messages", () => {
   }
   expect(holdErrorMessage("SIGN_IN_REQUIRED", "")).toBe("Please sign in again to book your seats.");
   expect(holdErrorMessage("RATE_LIMITED", "")).toMatch(/too many/i);
+  expect(holdErrorMessage("SERVICE_UNAVAILABLE", "Booking system is down")).toBe("Booking system is down");
   expect(holdErrorMessage("TURNSTILE_FAILED", "")).toMatch(/human/i);
   expect(holdErrorMessage("PAYMENT_UNAVAILABLE", "")).toMatch(/payment/i);
 });

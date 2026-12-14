@@ -1,4 +1,5 @@
 import { ZodError } from "zod";
+import { isDatabaseDown } from "@/db/isDatabaseDown";
 
 export class AppError extends Error {
   constructor(
@@ -25,6 +26,11 @@ export function jsonError(e: unknown): Response {
     return Response.json({ error: { code: "VALIDATION", message } }, { status: 400 });
   }
   console.error(e);
+  if (isDatabaseDown(e)) {
+    const message =
+      "We can't reach our booking system right now. Please try again in a few minutes. If you have already paid, please don't pay again.";
+    return Response.json({ error: { code: "SERVICE_UNAVAILABLE", message } }, { status: 503 });
+  }
   return Response.json(
     { error: { code: "internal_error", message: "Something went wrong" } },
     { status: 500 },

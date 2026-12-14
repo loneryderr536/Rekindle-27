@@ -22,6 +22,7 @@ export function holdErrorMessage(code: string, serverMessage: string): string {
     case "INVALID_DISCOUNT":
       return "That discount code isn't valid. Check it or remove it, then try again.";
     case "VALIDATION":
+    case "SERVICE_UNAVAILABLE":
       return serverMessage;
     case "NETWORK":
       return "Couldn't reach the box office. Check your connection and try again.";

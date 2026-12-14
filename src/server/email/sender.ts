@@ -40,6 +40,10 @@ export class GmailSender implements EmailSender {
     host: "smtp.gmail.com",
     port: 465,
     secure: true,
+    // The defaults wait for minutes; fail fast and let the outbox try again later.
+    connectionTimeout: 10_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 15_000,
     auth: { user: env.GMAIL_USER, pass: env.GMAIL_APP_PASSWORD?.replace(/\s+/g, "") },
   });
 

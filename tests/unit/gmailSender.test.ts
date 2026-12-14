@@ -2,11 +2,13 @@ import { afterEach, expect, test, vi } from "vitest";
 
 // The real nodemailer builds the message; only the network is replaced.
 const sent: string[] = [];
+const options: object[] = [];
 vi.mock("nodemailer", async (original) => {
   const real = (await original<{ default: typeof import("nodemailer") }>()).default;
   return {
     default: {
-      createTransport: () => {
+      createTransport: (o: object) => {
+        options.push(o);
         const t = real.createTransport({ streamTransport: true, buffer: true });
         return { sendMail: async (m: object) => { sent.push(String((await t.sendMail(m)).message)); } };
       },
@@ -38,4 +40,12 @@ test("GmailSender builds a message with the inline QR image, and header injectio
   expect(headers).toMatch(/^From: .*<box\.office@example\.com>$/m);
   expect(headers).not.toMatch(/^Bcc:/m);
   expect(sent[0]).toMatch(/^Content-ID: <ticket-1>$/im);
+});
+
+test("a stuck Gmail connection gives up within seconds, not minutes", () => {
+  vi.stubEnv("GMAIL_USER", "box.office@example.com");
+  vi.stubEnv("GMAIL_APP_PASSWORD", "abcd efgh ijkl mnop");
+  resetEnvForTests();
+  new GmailSender();
+  expect(options.at(-1)).toMatchObject({ connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 15_000 });
 });

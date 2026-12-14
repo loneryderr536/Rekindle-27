@@ -1,15 +1,15 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { db } from "@/db/client";
 import { bookings, emailOutbox } from "@/db/schema";
 import { POST as postLookup } from "@/app/api/booking/lookup/route";
-import { processOutbox } from "@/server/email/outbox";
+import { MAX_ATTEMPTS, processOutbox, RETRY_MINUTES } from "@/server/email/outbox";
 import { setEmailSenderForTests } from "@/server/email/sender";
 import { confirmBooking } from "@/server/payments/confirmBooking";
 import { getBookingByAccessToken, loadBookingWithTickets } from "@/server/tickets/loadBooking";
 import { seedVenue } from "../helpers/db";
 import { FakeEmailSender } from "../helpers/fakes";
-import { guest, holdWithOrder } from "../helpers/holds";
+import { guest, holdWithOrder, paidBooking } from "../helpers/holds";
 
 let sender: FakeEmailSender;
 
@@ -18,13 +18,6 @@ beforeEach(() => {
   setEmailSenderForTests(sender);
 });
 afterEach(() => setEmailSenderForTests(null));
-
-async function paidBooking(n = 2, who = guest) {
-  const v = await seedVenue();
-  const h = await holdWithOrder(v.seats.slice(0, n).map((s) => s.id), who);
-  await confirmBooking({ orderId: h.orderId, paymentId: `pay_${h.orderId}`, amountPaise: h.amountPaise });
-  return h;
-}
 
 async function outboxRow(bookingId: string) {
   const [r] = await db.select().from(emailOutbox).where(eq(emailOutbox.bookingId, bookingId));
@@ -52,21 +45,77 @@ test("processOutbox sends tickets email with one QR attachment per seat", async 
   expect(sender.sent).toHaveLength(1);
 });
 
-test("send failure increments attempts; 5th failure marks failed", async () => {
+test("failures wait longer each time and only the 9th is final", async () => {
   const h = await paidBooking(1);
-  sender.failNext(5);
-  for (let i = 1; i <= 4; i++) {
-    expect(await processOutbox()).toEqual({ sent: 0, failed: 1 });
-    const r = await outboxRow(h.bookingId);
-    expect(r.attempts).toBe(i);
-    expect(r.status).toBe("pending");
-    expect(r.lastError).toContain("send failed");
+  let t = Date.now() + 60_000;
+  const now = () => new Date(t);
+  sender.failNext(9);
+  for (const [i, minutes] of RETRY_MINUTES.entries()) {
+    expect(await processOutbox(20, { now })).toEqual({ sent: 0, failed: 1 });
+    expect(await outboxRow(h.bookingId)).toMatchObject({ status: "pending", attempts: i + 1 });
+    t += minutes * 60_000 - 1000;
+    expect(await processOutbox(20, { now })).toEqual({ sent: 0, failed: 0 }); // too early
+    t += 1000;
   }
-  expect(await processOutbox()).toEqual({ sent: 0, failed: 1 });
-  const r = await outboxRow(h.bookingId);
-  expect(r.attempts).toBe(5);
-  expect(r.status).toBe("failed");
+  expect(await processOutbox(20, { now })).toEqual({ sent: 0, failed: 1 });
+  expect(await outboxRow(h.bookingId)).toMatchObject({ status: "failed", attempts: MAX_ATTEMPTS });
+  expect((await outboxRow(h.bookingId)).lastError).toContain("send failed");
+  t += 7 * 86_400_000;
+  expect(await processOutbox(20, { now })).toEqual({ sent: 0, failed: 0 });
+});
+
+test("no transaction stays open while an email is being sent", async () => {
+  await paidBooking(1);
+  let open = -1;
+  sender.send = async () => {
+    const { rows } = await db.execute<{ n: number }>(sql`
+      SELECT count(*)::int AS n FROM pg_stat_activity
+       WHERE datname = current_database() AND state LIKE 'idle in transaction%'`);
+    open = rows[0].n;
+  };
+  expect(await processOutbox()).toEqual({ sent: 1, failed: 0 });
+  expect(open).toBe(0);
+});
+
+test("a booking cancelled before its ticket email goes out gets no ticket email", async () => {
+  const h = await paidBooking(1);
+  await db.update(bookings).set({ status: "cancelled" }).where(eq(bookings.id, h.bookingId));
   expect(await processOutbox()).toEqual({ sent: 0, failed: 0 });
+  expect(sender.sent).toHaveLength(0);
+  expect(await outboxRow(h.bookingId)).toMatchObject({ status: "failed", lastError: "Booking is no longer confirmed" });
+});
+
+test("an email claimed by a server that stopped is sent after 5 minutes", async () => {
+  const h = await paidBooking(1);
+  const t = Date.now() + 60_000;
+  sender.send = () => new Promise(() => {}); // never finishes
+  void processOutbox(1, { now: () => new Date(t) });
+  await expect.poll(async () => (await outboxRow(h.bookingId)).attempts).toBe(1);
+  const fresh = new FakeEmailSender();
+  setEmailSenderForTests(fresh);
+  expect(await processOutbox(1, { now: () => new Date(t + 4 * 60_000) })).toEqual({ sent: 0, failed: 0 });
+  expect(await processOutbox(1, { now: () => new Date(t + 5 * 60_000) })).toEqual({ sent: 1, failed: 0 });
+  expect(await outboxRow(h.bookingId)).toMatchObject({ status: "sent" });
+});
+
+test("a slow first try that fails late cannot undo a later success", async () => {
+  const h = await paidBooking(1);
+  const t = Date.now() + 60_000;
+  let failFirst!: (e: Error) => void;
+  sender.send = () => new Promise((_, reject) => { failFirst = reject; });
+  const slow = processOutbox(1, { now: () => new Date(t) });
+  await expect.poll(() => typeof failFirst).toBe("function");
+  setEmailSenderForTests(new FakeEmailSender());
+  expect(await processOutbox(1, { now: () => new Date(t + 5 * 60_000) })).toEqual({ sent: 1, failed: 0 });
+  failFirst(new Error("too late"));
+  await slow;
+  expect(await outboxRow(h.bookingId)).toMatchObject({ status: "sent", lastError: null });
+});
+
+test("no new email is started once the time budget is used", async () => {
+  const h = await paidBooking(1);
+  expect(await processOutbox(20, { budgetMs: 0 })).toEqual({ sent: 0, failed: 0 });
+  expect(await outboxRow(h.bookingId)).toMatchObject({ status: "pending", attempts: 0 });
 });
 
 test("a failing row does not block later rows, and last_error is truncated", async () => {

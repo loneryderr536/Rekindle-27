@@ -176,11 +176,19 @@ export const emailOutbox = pgTable(
     status: outboxStatus("status").notNull().default("pending"),
     attempts: integer("attempts").notNull().default(0),
     lastError: text("last_error"),
+    /** When the next try is due. While an email is being sent this is the end of that sender's claim. */
+    nextAttemptAt: tstz("next_attempt_at").notNull().defaultNow(),
     createdAt: createdAt(),
     sentAt: tstz("sent_at"),
   },
   (t) => [index("email_outbox_booking_id_idx").on(t.bookingId)],
 ).enableRLS();
+
+/** When each scheduled job last finished successfully, so admins can be warned if one stops. */
+export const jobRuns = pgTable("job_runs", {
+  name: text("name").primaryKey(),
+  lastOkAt: tstz("last_ok_at").notNull(),
+}).enableRLS();
 
 export const webhookEvents = pgTable("webhook_events", {
   id: id(),

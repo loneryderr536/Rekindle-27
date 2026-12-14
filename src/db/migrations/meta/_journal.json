@@ -64,6 +64,13 @@
       "when": 1797109687479,
       "tag": "0008_enable_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797237720971,
+      "tag": "0009_outbox_retry_and_job_runs",
+      "breakpoints": true
     }
   ]
 }

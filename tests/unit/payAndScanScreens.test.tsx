@@ -126,6 +126,29 @@ test("UPI: a phone whose clock is an hour fast can still pay during the hold", (
   expect(screen.getByText(/Seats held for/)).toBeTruthy();
 });
 
+test("UPI: coming back to the page does not restart the countdown", () => {
+  vi.useFakeTimers();
+  try {
+    const serverNow = new Date(Date.now()).toISOString();
+    const page = (
+      <UpiPayPanel accessToken="tok" publicCode="ABC123" amountPaise={80000} serverNow={serverNow}
+        holdExpiresAt={new Date(Date.now() + 1_800_000).toISOString()} qrDataUrl="data:,amount" bankQrDataUrl="data:,bank" />
+    );
+    const first = render(page);
+    expect(screen.getByText("30:00")).toBeTruthy();
+    first.unmount();
+    vi.advanceTimersByTime(1_740_000); // 29 minutes on another page; Back shows the same saved page data
+    const second = render(page);
+    expect(screen.getByText("01:00")).toBeTruthy();
+    second.unmount();
+    vi.advanceTimersByTime(120_000);
+    render(page);
+    expect(screen.queryByAltText(/UPI QR code/)).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 const decision = () => render(<PaymentDecision bookingId="b1" publicCode="ABC123" amount="₹800.00" utr="412356789012" />);
 
 test("admin: approving asks first, and declining sends nothing", async () => {

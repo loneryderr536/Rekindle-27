@@ -12,8 +12,8 @@ Work top to bottom. Tick each item only after you have checked it for real.
 - [ ] Migrations applied to the production database: `npm run db:migrate:live` (reads `.env.live`).
 - [ ] Venue seat map imported: `ALLOW_LIVE_DB=1 DATABASE_URL=<prod> npm run seed:seats -- <venue.csv> --create-tiers`.
 - [ ] Tier prices set in Admin > Tiers.
-- [ ] Admin user created: `npm run admin:create -- <email> admin`.
-- [ ] Scanner user(s) created: `npm run admin:create -- <email> scanner`.
+- [ ] Admin user created: `npm run admin:create:live -- <email> admin`. Without `:live` the login is made in the local database only.
+- [ ] Scanner user(s) created: `npm run admin:create:live -- <email> scanner`.
 
 ## 2. Event details and legal
 

@@ -34,7 +34,7 @@ Notes:
 - Event name, date and venue are placeholders in `src/lib/event.ts`. Edit them before launch.
 - On a fresh clone run `npx next typegen` before `npx tsc --noEmit`.
 - The gate scanner uses the phone camera, which browsers only allow on HTTPS. To try it locally use `npx next dev --experimental-https`.
-- To create a scanner login: `npm run admin:create -- gate@example.com scanner`. Add `--reset-password` to change a password.
+- To create a scanner login: `npm run admin:create -- gate@example.com scanner`. Add `--reset-password` to change a password. For a login on the live site, use `npm run admin:create:live`.
 - Seat CSV columns: `section,row,number,x,y,tier` (see `scripts/sample-venue.csv`). `--create-tiers` creates tiers named in the CSV that do not exist yet. Gold and Silver get Rs 1,500 and Rs 800; any other name gets a placeholder price (the script warns). Set the real prices in Admin > Tiers.
 
 ## Scripts
@@ -50,7 +50,8 @@ Notes:
 | `npm run db:migrate:live` | Apply migrations to the live database in `.env.live` |
 | `npm run db:snapshot:live` | Save a full, read-only copy of the live bookings in `backups/` (personal data, git-ignored) |
 | `npm run seed:seats -- <file.csv> [--create-tiers]` | Import the seat map |
-| `npm run admin:create -- <email> <admin\|scanner> [--reset-password]` | Create a staff user |
+| `npm run admin:create -- <email> <admin\|scanner> [--reset-password]` | Create a staff user in the local database |
+| `npm run admin:create:live -- ...` / `npm run passes:setup:live -- ...` | The same, on the live database in `.env.live` |
 | `npx playwright test` | Browser end-to-end tests |
 | `k6 run tests/load/hold.k6.js` | Load test (staging only) |
 

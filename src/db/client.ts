@@ -8,6 +8,20 @@ type Db = NodePgDatabase<typeof schema>;
 let _pool: pg.Pool | undefined;
 let _db: Db | undefined;
 
+/**
+ * Gives up on a single statement after `ms`, so a frozen database ends in a clear message instead of a page
+ * that loads for ever. `pool.query` then closes that connection. Transactions take their own client with
+ * `pool.connect` and are deliberately not limited: pg stops waiting but the statement runs on, so a cut-off
+ * payment could go back to the pool half done and be committed by the next guest's request.
+ * Timed in this process, never with a session setting, because the live pooler shares sessions.
+ */
+function limitSingleStatements(p: pg.Pool, ms: number): void {
+  const query = p.query.bind(p) as (config: object, ...rest: unknown[]) => unknown;
+  const limited = (config: string | object, ...rest: unknown[]) =>
+    query({ ...(typeof config === "string" ? { text: config } : config), query_timeout: ms }, ...rest);
+  p.query = limited as typeof p.query;
+}
+
 function getPool(): pg.Pool {
   if (!_pool) {
     assertDatabaseAllowed(process.env.DATABASE_URL, process.env);
@@ -15,10 +29,8 @@ function getPool(): pg.Pool {
       connectionString: process.env.DATABASE_URL,
       max: Number(process.env.DB_POOL_MAX ?? 20),
       connectionTimeoutMillis: Number(process.env.DB_CONNECTION_TIMEOUT_MS ?? 5000),
-      // Timed by this process, not by a session setting (the pooler shares sessions). Without it, a database
-      // that freezes leaves guests on a blank, loading page instead of a clear message.
-      query_timeout: Number(process.env.DB_QUERY_TIMEOUT_MS ?? 15_000),
     });
+    limitSingleStatements(_pool, Number(process.env.DB_QUERY_TIMEOUT_MS ?? 15_000));
   }
   return _pool;
 }

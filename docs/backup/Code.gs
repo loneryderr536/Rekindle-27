@@ -85,6 +85,9 @@ function folder_() {
 
 /** Text format first: otherwise Sheets turns UTRs and phone numbers into numbers and drops zeros. */
 function write_(sheet, row, values) {
+  // A new sheet has 1,000 rows, and writing below the last one fails.
+  var missing = row + values.length - 1 - sheet.getMaxRows();
+  if (missing > 0) sheet.insertRowsAfter(sheet.getMaxRows(), missing + 200);
   sheet.getRange(row, 1, values.length, values[0].length).setNumberFormat('@').setValues(values);
 }
 

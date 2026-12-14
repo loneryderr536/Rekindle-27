@@ -17,6 +17,19 @@ const readPlatform = (): "android" | "ios" =>
     ? "ios"
     : "android";
 
+const offsets = new Map<string, number>();
+
+/**
+ * Server clock minus this phone's clock, measured when the page data first arrived. Remembered, because
+ * going Back shows the same saved data again, and measuring then would restart the countdown.
+ */
+function clockOffsetFor(serverNow: string | undefined): number {
+  if (!serverNow) return 0;
+  const offset = offsets.get(serverNow) ?? new Date(serverNow).getTime() - Date.now();
+  if (typeof window !== "undefined") offsets.set(serverNow, offset);
+  return offset;
+}
+
 type Props = {
   accessToken: string;
   publicCode: string;
@@ -39,7 +52,7 @@ export function UpiPayPanel({ accessToken, publicCode, amountPaise, holdExpiresA
   const router = useRouter();
   const platform = useSyncExternalStore(noopSubscribe, readPlatform, () => "android" as const);
   const [now, setNow] = useState(() => Date.now());
-  const [clockOffset] = useState(() => (serverNow ? new Date(serverNow).getTime() - Date.now() : 0));
+  const [clockOffset] = useState(() => clockOffsetFor(serverNow));
   /** The QR and the phone buttons carry the total, until the guest says their app refused it. */
   const [fillAmount, setFillAmount] = useState(true);
   const [copied, setCopied] = useState(false);

@@ -8,6 +8,7 @@ const COLUMNS = ["booking_code", "status", "utr"];
 
 type Script = { doPost(e: object): { text: string }; nightlyCopy(): void };
 let grid: string[][];
+let maxRows: number;
 let formats: string[];
 let files: { name: string; text: string }[];
 let locked: boolean;
@@ -16,8 +17,11 @@ let script: Script;
 function sheet() {
   return {
     getLastRow: () => grid.length,
+    getMaxRows: () => maxRows,
+    insertRowsAfter: (after: number, n: number) => { expect(after).toBe(maxRows); maxRows += n; },
     getLastColumn: () => Math.max(0, ...grid.map((r) => r.length)),
     getRange: (row: number, col: number, rows: number, cols: number) => {
+      if (row + rows - 1 > maxRows) throw new Error("The coordinates of the range are outside the dimensions of the sheet.");
       const range = {
         setNumberFormat: (f: string) => { formats.push(f); return range; },
         getDisplayValues: () => Array.from({ length: rows }, (_, r) => Array.from({ length: cols }, (_, c) => grid[row - 1 + r]?.[col - 1 + c] ?? "")),
@@ -36,7 +40,7 @@ function sheet() {
 }
 
 beforeEach(() => {
-  grid = []; formats = []; files = []; locked = false;
+  maxRows = 1000; grid = []; formats = []; files = []; locked = false;
   const props = new Map([["BACKUP_SECRET", SECRET]]);
   const s = sheet();
   const folder = { getId: () => "f1", createFile: (name: string, text: string) => files.push({ name, text }) };
@@ -68,6 +72,13 @@ test("a booking sent twice stays one row and others are untouched", () => {
     COLUMNS, ["A1", "paid", "012345678901"], ["B2", "paid", "1"], ["C3", "pending", ""],
   ]);
   expect(locked).toBe(false);
+});
+
+test("bookings past a new sheet's 1,000 rows are still added", () => {
+  const some = (from: number, n: number) => Array.from({ length: n }, (_, i) => [`C${from + i}`, "paid", ""]);
+  for (let i = 0; i < 1400; i += 200) expect(post(some(i, 200), 1000 + i)).toEqual({ ok: true, saved: 200 });
+  expect(grid).toHaveLength(1401);
+  expect(grid[1400][0]).toBe("C1399");
 });
 
 test("an older copy never replaces a newer one", () => {

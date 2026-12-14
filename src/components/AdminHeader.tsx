@@ -6,6 +6,7 @@ const LINKS: StaffLink[] = [
   { href: "/admin/payments", label: "Payments" },
   { href: "/admin/checkins", label: "Check-ins" },
   { href: "/admin/bookings", label: "Bookings" },
+  { href: "/admin/emails", label: "Emails" },
   { href: "/admin/seats", label: "Seats" },
   { href: "/admin/seat-designer", label: "Seat designer" },
   { href: "/admin/tiers", label: "Tiers" },

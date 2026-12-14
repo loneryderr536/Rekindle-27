@@ -3,6 +3,7 @@ import Link from "next/link";
 import { BookingsTable } from "@/components/BookingsTable";
 import { formatInr } from "@/lib/money";
 import { getDashboard } from "@/server/admin/dashboard";
+import { listEmailProblems } from "@/server/admin/emails";
 import { requireAdminPage } from "@/server/auth/guard";
 import { countPaymentQueue } from "@/server/payments/upiManual";
 
@@ -13,6 +14,7 @@ const TOOLS = [
   { href: "/admin/payments", label: "Payments", desc: "Verify UPI payments against the bank, issue tickets." },
   { href: "/admin/checkins", label: "Check-ins", desc: "Live check-in progress across every gate." },
   { href: "/admin/bookings", label: "Bookings", desc: "Search by code, email, phone or name." },
+  { href: "/admin/emails", label: "Emails", desc: "Emails that did not go out, and a button to try again." },
   { href: "/admin/seats", label: "Seats", desc: "Block seats, issue comps, or sell for cash." },
   { href: "/admin/seat-designer", label: "Seat designer", desc: "Lay out the venue visually." },
   { href: "/admin/tiers", label: "Tiers", desc: "Prices, colours and number of seats per tier." },
@@ -22,7 +24,8 @@ const TOOLS = [
 
 export default async function AdminHome() {
   await requireAdminPage(["admin"]);
-  const [d, waiting] = await Promise.all([getDashboard(), countPaymentQueue()]);
+  const [d, waiting, emails] = await Promise.all([getDashboard(), countPaymentQueue(), listEmailProblems()]);
+  const failedEmails = emails.filter((e) => e.status === "failed").length;
   return (
     <main className="o26-admin-page space-y-8">
       <header className="flex flex-wrap items-end justify-between gap-4">
@@ -40,6 +43,16 @@ export default async function AdminHome() {
             <span className="block text-sm text-muted">Guests are waiting for their tickets. Check the bank statement and approve.</span>
           </span>
           <span className="btn-primary shrink-0">Verify now</span>
+        </Link>
+      )}
+
+      {failedEmails > 0 && (
+        <Link href="/admin/emails" className="o26-card flex items-center justify-between gap-4 p-6 ring-2 ring-danger">
+          <span>
+            <span className="font-display text-xl font-bold">{failedEmails} {failedEmails === 1 ? "email" : "emails"} could not be sent</span>
+            <span className="block text-sm text-muted">See why, and try again.</span>
+          </span>
+          <span className="btn-primary shrink-0">View emails</span>
         </Link>
       )}
 

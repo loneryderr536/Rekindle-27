@@ -16,6 +16,7 @@ vi.mock("@/components/QrScanner", () => ({
 import { CancelBookingButton } from "@/components/CancelBookingButton";
 import { FindBookingForm } from "@/components/FindBookingForm";
 import { PaymentDecision } from "@/components/PaymentDecision";
+import { RetryEmailButton } from "@/components/RetryEmailButton";
 import { ScanStation } from "@/components/ScanStation";
 import { UpiPayPanel } from "@/components/UpiPayPanel";
 
@@ -169,4 +170,17 @@ test("find booking: opens the booking, or explains a miss and a rate limit", asy
   await waitFor(() => expect(screen.getByRole("alert").textContent).toMatch(/Too many attempts/));
   await userEvent.click(go);
   await waitFor(() => expect(router.push).toHaveBeenCalledWith("/booking/tok"));
+});
+
+test("admin: trying an email again refreshes the list; a refusal shows the reason", async () => {
+  fetchMock.mockResolvedValueOnce(Response.json({ ok: true }));
+  render(<RetryEmailButton id="e1" />);
+  await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+  expect(fetchMock.mock.calls[0]).toEqual(["/api/admin/emails/e1/retry", { method: "POST" }]);
+  await waitFor(() => expect(router.refresh).toHaveBeenCalledTimes(1));
+
+  fetchMock.mockResolvedValueOnce(err("NOT_RETRYABLE", "This email has already been sent."));
+  await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+  expect(await screen.findByText("This email has already been sent.")).toBeTruthy();
+  expect(router.refresh).toHaveBeenCalledTimes(1);
 });

@@ -10,6 +10,8 @@
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
+    "db:migrate:live": "node --env-file=.env.live node_modules/drizzle-kit/bin.cjs migrate",
+    "db:snapshot:live": "node --env-file=.env.live --import tsx scripts/snapshot.ts",
     "seed:seats": "tsx scripts/seed-seats.ts",
     "admin:create": "tsx scripts/create-admin.ts",
     "passes:setup": "tsx scripts/setup-passes.ts"

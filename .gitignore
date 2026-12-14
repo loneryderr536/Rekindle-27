@@ -17,3 +17,5 @@ next-env.d.ts
 .env.test
 .claude/
 docs/superpowers/
+# Full copies of the live bookings (npm run db:snapshot:live): personal data, never commit.
+backups/

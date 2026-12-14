@@ -29,6 +29,8 @@ Guests sign in before they book: with a Google account, or with an email address
 Notes:
 
 - With the Docker database, `DATABASE_URL` is `postgres://postgres:postgres@127.0.0.1:5434/booking`. It uses port 5434, not 5432, so it does not clash with a Postgres installed directly on the machine (which usually takes 5432).
+- Outside production the app and scripts refuse a remote database, so local work cannot touch live bookings. Keep the live connection string in `.env.live` (git-ignored), with `ALLOW_LIVE_DB=1`. Only the `:live` commands below read it.
+- Guest sign-in on your machine still uses the live Supabase sign-in project; only the bookings are separate.
 - Event name, date and venue are placeholders in `src/lib/event.ts`. Edit them before launch.
 - On a fresh clone run `npx next typegen` before `npx tsc --noEmit`.
 - The gate scanner uses the phone camera, which browsers only allow on HTTPS. To try it locally use `npx next dev --experimental-https`.
@@ -45,6 +47,8 @@ Notes:
 | `npm run lint` | ESLint |
 | `npm run db:generate` | Create a migration after changing `src/db/schema.ts` |
 | `npm run db:migrate` | Apply migrations to `DATABASE_URL` |
+| `npm run db:migrate:live` | Apply migrations to the live database in `.env.live` |
+| `npm run db:snapshot:live` | Save a full, read-only copy of the live bookings in `backups/` (personal data, git-ignored) |
 | `npm run seed:seats -- <file.csv> [--create-tiers]` | Import the seat map |
 | `npm run admin:create -- <email> <admin\|scanner> [--reset-password]` | Create a staff user |
 | `npx playwright test` | Browser end-to-end tests |

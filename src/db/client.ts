@@ -1,5 +1,6 @@
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import pg from "pg";
+import { assertDatabaseAllowed } from "./guard";
 import * as schema from "./schema";
 
 type Db = NodePgDatabase<typeof schema>;
@@ -9,6 +10,7 @@ let _db: Db | undefined;
 
 function getPool(): pg.Pool {
   if (!_pool) {
+    assertDatabaseAllowed(process.env.DATABASE_URL, process.env);
     _pool = new pg.Pool({
       connectionString: process.env.DATABASE_URL,
       max: Number(process.env.DB_POOL_MAX ?? 20),

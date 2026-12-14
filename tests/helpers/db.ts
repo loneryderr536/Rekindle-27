@@ -72,3 +72,10 @@ export async function expectPgError(p: PromiseLike<unknown>, pattern: RegExp): P
   }
   throw new Error(`Expected Postgres error ${pattern}, but the statement succeeded`);
 }
+
+/** Pretends `count` requests already used this rate limit key, in this window and the next (in case it rolls over). */
+export async function fillRateLimit(key: string, count: number, windowSeconds = 600): Promise<void> {
+  const start = Math.floor(Date.now() / 1000 / windowSeconds) * windowSeconds;
+  await db.insert(schema.rateLimits).values(
+    [start, start + windowSeconds].map((s) => ({ key, windowStart: new Date(s * 1000), count })));
+}

@@ -8,12 +8,12 @@ import { releaseBooking } from "@/server/holds/releaseBooking";
 import { HoldInput } from "@/server/holds/schemas";
 import { getGateway } from "@/server/payments/gateway";
 import { clientIp } from "@/server/security/clientIp";
-import { rateLimit } from "@/server/security/rateLimit";
+import { rateLimit, tooManyRequests } from "@/server/security/rateLimit";
 import { verifyTurnstile } from "@/server/security/turnstile";
 import { UPI_HOLD_MINUTES } from "@/lib/upi";
 
 // Generous: Turnstile stops bots, and many guests can share one IP (offices, colleges, mobile carriers).
-const LIMIT = 60;
+const LIMIT = 300;
 const WINDOW_SECONDS = 600;
 
 export const runtime = "nodejs";
@@ -24,12 +24,8 @@ export async function POST(req: Request): Promise<Response> {
     const ip = clientIp(req);
     // Staging load runs only (needs ALLOW_TEST_MODES=1, refused in production): no per-IP limit.
     const limitsOff = loadTestLimitsDisabled(env);
-    const rl = limitsOff ? { ok: true as const } : await rateLimit(`holds:ip:${ip}`, LIMIT, WINDOW_SECONDS);
-    if (!rl.ok) {
-      const res = jsonError(new AppError("RATE_LIMITED", "Too many requests, please try again later", 429));
-      res.headers.set("Retry-After", String(rl.retryAfter));
-      return res;
-    }
+    const rl = limitsOff ? { ok: true, retryAfter: 0 } : await rateLimit(`holds:ip:${ip}`, LIMIT, WINDOW_SECONDS);
+    if (!rl.ok) return tooManyRequests(rl.retryAfter);
 
     let raw: unknown;
     try {

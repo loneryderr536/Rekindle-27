@@ -7,7 +7,7 @@ import { MAX_ATTEMPTS, processOutbox, RETRY_MINUTES } from "@/server/email/outbo
 import { setEmailSenderForTests } from "@/server/email/sender";
 import { confirmBooking } from "@/server/payments/confirmBooking";
 import { getBookingByAccessToken, loadBookingWithTickets } from "@/server/tickets/loadBooking";
-import { seedVenue } from "../helpers/db";
+import { fillRateLimit, seedVenue } from "../helpers/db";
 import { FakeEmailSender } from "../helpers/fakes";
 import { guest, holdWithOrder, paidBooking } from "../helpers/holds";
 
@@ -203,12 +203,28 @@ test("lookup finds booking case-insensitively; wrong email or code → identical
   expect(await badEmail.json()).toEqual(await badCode.json());
 });
 
-test("lookup validates input and is rate limited to 20 per IP", async () => {
-  expect((await lookup({ publicCode: "" , email: "a@b.c" }, "7.7.7.7")).status).toBe(400);
-  for (let i = 0; i < 19; i++) expect((await lookup({ publicCode: "AAAAAA", email: "a@b.c" }, "7.7.7.7")).status).toBe(404);
-  const limited = await lookup({ publicCode: "AAAAAA", email: "a@b.c" }, "7.7.7.7");
+const code = (i: number) => `CODE${String(i).padStart(2, "0")}`;
+
+test("40 guests on one connection can all find their bookings", async () => {
+  expect((await lookup({ publicCode: "", email: "a@b.c" }, "7.7.7.7")).status).toBe(400);
+  for (let i = 0; i < 40; i++) expect((await lookup({ publicCode: code(i), email: "a@b.c" }, "7.7.7.7")).status).toBe(404);
+});
+
+test("guessing contacts for one code stops after 10, whatever the connection or letter case", async () => {
+  for (let i = 0; i < 10; i++) {
+    const publicCode = i % 2 ? "ABC234" : " abc234 ";
+    expect((await lookup({ publicCode, contact: `98765432${10 + i}` }, `7.7.1.${i}`)).status).toBe(404);
+  }
+  const limited = await lookup({ publicCode: "aBc234", contact: "9876543299" }, "7.7.2.1");
   expect(limited.status).toBe(429);
   expect((await limited.json()).error.code).toBe("RATE_LIMITED");
+  expect(Number(limited.headers.get("retry-after"))).toBeGreaterThan(0);
+});
+
+test("lookups from one connection stop at 300", async () => {
+  await fillRateLimit("lookup:ip:7.7.7.8", 299);
+  expect((await lookup({ publicCode: code(1), email: "a@b.c" }, "7.7.7.8")).status).toBe(404);
+  expect((await lookup({ publicCode: code(2), email: "a@b.c" }, "7.7.7.8")).status).toBe(429);
 });
 
 test("lookup by mobile number + code works in any common format; wrong number → 404", async () => {

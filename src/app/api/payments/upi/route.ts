@@ -1,15 +1,18 @@
+import { createHash } from "node:crypto";
 import { z } from "zod";
-import { AppError, jsonError } from "@/lib/errors";
+import { jsonError } from "@/lib/errors";
 import { submitUpiPayment } from "@/server/payments/upiManual";
 import { readJson } from "@/server/scan/readJson";
 import { clientIp } from "@/server/security/clientIp";
-import { rateLimit } from "@/server/security/rateLimit";
+import { rateLimit, tooManyRequests } from "@/server/security/rateLimit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-// Guessing someone else's UTR needs their access token too; this limit just stops hammering.
-const LIMIT = 20;
+// Many guests can share one IP, so the tight limit is per booking link; the one per IP only stops scripts.
+const IP_LIMIT = 300;
+const BOOKING_LIMIT = 20;
+const TOO_MANY = "Too many attempts, please wait a few minutes";
 const WINDOW_SECONDS = 600;
 
 // The access token goes in the body, not the URL, so it stays out of access logs.
@@ -18,13 +21,13 @@ const Input = z.object({ accessToken: z.string().min(1).max(100), utr: z.string(
 /** The guest has paid by UPI: records their UTR and puts the booking in the admin's verification queue. */
 export async function POST(req: Request): Promise<Response> {
   try {
-    const rl = await rateLimit(`upi-submit:ip:${clientIp(req)}`, LIMIT, WINDOW_SECONDS);
-    if (!rl.ok) {
-      const res = jsonError(new AppError("RATE_LIMITED", "Too many attempts, please wait a few minutes", 429));
-      res.headers.set("Retry-After", String(rl.retryAfter));
-      return res;
-    }
+    const rl = await rateLimit(`upi-submit:ip:${clientIp(req)}`, IP_LIMIT, WINDOW_SECONDS);
+    if (!rl.ok) return tooManyRequests(rl.retryAfter, TOO_MANY);
     const input = Input.parse(await readJson(req));
+    // Hashed: the token opens the booking, so it must not sit in the counter table.
+    const token = createHash("sha256").update(input.accessToken).digest("hex");
+    const perBooking = await rateLimit(`upi-submit:token:${token}`, BOOKING_LIMIT, WINDOW_SECONDS);
+    if (!perBooking.ok) return tooManyRequests(perBooking.retryAfter, TOO_MANY);
     return Response.json(await submitUpiPayment(input));
   } catch (e) {
     return jsonError(e);

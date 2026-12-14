@@ -4,10 +4,12 @@ import { db } from "@/db/client";
 import { AppError, jsonError } from "@/lib/errors";
 import { normalizeIndianPhone } from "@/lib/phone";
 import { clientIp } from "@/server/security/clientIp";
-import { rateLimit } from "@/server/security/rateLimit";
+import { rateLimit, tooManyRequests } from "@/server/security/rateLimit";
 
-// Code + email/phone is unguessable; the limit only slows scripted probing, so leave room for shared IPs.
-const LIMIT = 20;
+// Many guests can share one IP (a church, an office, a mobile carrier), so that limit only stops scripts.
+// Guessing the phone number or email of a known booking code is stopped by the limit per code.
+const IP_LIMIT = 300;
+const CODE_LIMIT = 10;
 const WINDOW_SECONDS = 600;
 
 /** `contact` is the mobile number or email the guest booked with; `email` is the older field name. */
@@ -24,12 +26,8 @@ export const dynamic = "force-dynamic";
 
 export async function POST(req: Request): Promise<Response> {
   try {
-    const rl = await rateLimit(`lookup:ip:${clientIp(req)}`, LIMIT, WINDOW_SECONDS);
-    if (!rl.ok) {
-      const res = jsonError(new AppError("RATE_LIMITED", "Too many requests, please try again later", 429));
-      res.headers.set("Retry-After", String(rl.retryAfter));
-      return res;
-    }
+    const rl = await rateLimit(`lookup:ip:${clientIp(req)}`, IP_LIMIT, WINDOW_SECONDS);
+    if (!rl.ok) return tooManyRequests(rl.retryAfter);
     let raw: unknown;
     try {
       raw = await req.json();
@@ -37,6 +35,8 @@ export async function POST(req: Request): Promise<Response> {
       throw new AppError("VALIDATION", "Request body must be valid JSON", 400);
     }
     const input = LookupInput.parse(raw);
+    const perCode = await rateLimit(`lookup:code:${input.publicCode.toUpperCase()}`, CODE_LIMIT, WINDOW_SECONDS);
+    if (!perCode.ok) return tooManyRequests(perCode.retryAfter);
     const contact = (input.contact ?? input.email)!;
     const phone = contact.includes("@") ? null : normalizeIndianPhone(contact);
     const match = phone

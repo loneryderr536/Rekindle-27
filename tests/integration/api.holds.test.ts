@@ -8,7 +8,7 @@ import { POST as postCurrent } from "@/app/api/holds/current/route";
 import { resetEnvForTests } from "@/lib/env";
 import { setGatewayForTests } from "@/server/payments/gateway";
 import { FakeGateway } from "../helpers/fakes";
-import { seedVenue } from "../helpers/db";
+import { fillRateLimit, seedVenue } from "../helpers/db";
 import { guest, guestN, statusOf } from "../helpers/holds";
 
 let gateway: FakeGateway;
@@ -118,13 +118,11 @@ test("not enough seats left in the default tier → 409 NOT_ENOUGH_SEATS", async
   expect((await res.json()).error.code).toBe("NOT_ENOUGH_SEATS");
 });
 
-test("61st request from same IP → 429 with Retry-After", async () => {
+test("301st request from same IP → 429 with Retry-After", async () => {
   await seedVenue();
-  for (let i = 0; i < 60; i++) {
-    // seatCount 0 fails validation cheaply, without needing 60 seats.
-    const res = await hold(valid(0), { "x-forwarded-for": "5.5.5.5, 10.0.0.1" });
-    expect(res.status).toBe(400);
-  }
+  await fillRateLimit("holds:ip:5.5.5.5", 299);
+  // seatCount 0 fails validation cheaply, without needing seats.
+  expect((await hold(valid(0), { "x-forwarded-for": "5.5.5.5, 10.0.0.1" })).status).toBe(400);
   const res = await hold(valid(0), { "x-forwarded-for": "5.5.5.5, 10.0.0.2" });
   expect(res.status).toBe(429);
   expect((await res.json()).error.code).toBe("RATE_LIMITED");
@@ -134,16 +132,14 @@ test("61st request from same IP → 429 with Retry-After", async () => {
 });
 
 test("load-test flag (with ALLOW_TEST_MODES) lifts the per-IP hold limit", async () => {
-  await seedVenue({ tiers: [{ name: "General", pricePaise: 100000 }], seatsPerTier: 62 });
+  await seedVenue({ tiers: [{ name: "General", pricePaise: 100000 }], seatsPerTier: 2 });
+  await fillRateLimit("holds:ip:7.7.7.7", 300);
   const prev = { f: process.env.LOAD_TEST_DISABLE_RATE_LIMIT, a: process.env.ALLOW_TEST_MODES };
   Object.assign(process.env, { LOAD_TEST_DISABLE_RATE_LIMIT: "1", ALLOW_TEST_MODES: "1" });
   resetEnvForTests();
   try {
     const sameIp = { "x-forwarded-for": "7.7.7.7" };
-    for (let i = 0; i < 62; i++) {
-      const res = await hold(valid(1, { ...guestN(i + 1) }), sameIp);
-      expect(res.status).toBe(201);
-    }
+    expect((await hold(valid(1, { ...guestN(1) }), sameIp)).status).toBe(201);
   } finally {
     for (const [k, v] of [["LOAD_TEST_DISABLE_RATE_LIMIT", prev.f], ["ALLOW_TEST_MODES", prev.a]] as const) {
       if (v === undefined) delete process.env[k];

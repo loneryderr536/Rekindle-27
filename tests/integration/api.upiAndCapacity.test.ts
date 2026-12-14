@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { db } from "@/db/client";
-import { adminUsers, bookings, emailOutbox, seats, tickets } from "@/db/schema";
+import { adminUsers, bookings, emailOutbox, rateLimits, seats, tickets } from "@/db/schema";
 import { POST as approveRoute } from "@/app/api/admin/payments/[id]/approve/route";
 import { POST as rejectRoute } from "@/app/api/admin/payments/[id]/reject/route";
 import { POST as addSeatsRoute } from "@/app/api/admin/seats/add/route";
@@ -11,7 +11,7 @@ import { createSession } from "@/server/auth/session";
 import { settleKickedOutbox } from "@/server/email/kickOutbox";
 import { setEmailSenderForTests } from "@/server/email/sender";
 import { createHold } from "@/server/holds/createHold";
-import { seedVenue } from "../helpers/db";
+import { fillRateLimit, seedVenue } from "../helpers/db";
 import { FakeEmailSender } from "../helpers/fakes";
 import { guest, guestN } from "../helpers/holds";
 
@@ -84,16 +84,27 @@ test("POST /api/payments/upi validates UTR, rejects unknown token, prevents dupl
   expect(dupUtr.status).toBe(409);
 });
 
-test("POST /api/payments/upi rate-limits hammering from one IP", async () => {
-  for (let i = 0; i < 20; i++) {
-    const res = await upiSubmitRoute(
-      postJson("http://localhost/api/payments/upi", { accessToken: "x", utr: "bad" }, { "x-forwarded-for": "10.0.0.99" }),
-    );
-    expect(res.status).toBe(400);
-  }
-  const limited = await upiSubmitRoute(
-    postJson("http://localhost/api/payments/upi", { accessToken: "x", utr: "bad" }, { "x-forwarded-for": "10.0.0.99" }),
-  );
+const submitUtr = (accessToken: string, ip: string) =>
+  upiSubmitRoute(postJson("http://localhost/api/payments/upi", { accessToken, utr: "bad" }, { "x-forwarded-for": ip }));
+
+test("40 guests on one connection can all submit a UTR", async () => {
+  for (let i = 0; i < 40; i++) expect((await submitUtr(`token-${i}`, "10.0.0.99")).status).toBe(400);
+});
+
+test("one booking link is limited to 20 UTR attempts, whatever the connection", async () => {
+  for (let i = 0; i < 20; i++) expect((await submitUtr("same-token", `10.0.1.${i}`)).status).toBe(400);
+  const limited = await submitUtr("same-token", "10.0.2.1");
+  expect(limited.status).toBe(429);
+  expect(Number(limited.headers.get("retry-after"))).toBeGreaterThan(0);
+  expect((await submitUtr("other-token", "10.0.2.1")).status).toBe(400);
+  // The token opens the booking, so it must not be readable in the counter table.
+  expect(JSON.stringify(await db.select().from(rateLimits))).not.toContain("same-token");
+});
+
+test("UTR attempts from one connection stop at 300", async () => {
+  await fillRateLimit("upi-submit:ip:10.0.0.98", 299);
+  expect((await submitUtr("a", "10.0.0.98")).status).toBe(400);
+  const limited = await submitUtr("b", "10.0.0.98");
   expect(limited.status).toBe(429);
   expect(limited.headers.get("retry-after")).toBeTruthy();
 });

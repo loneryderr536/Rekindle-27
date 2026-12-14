@@ -24,7 +24,7 @@ test("countdown formats remaining milliseconds as mm:ss, rounding up and never n
 
 test("hold error codes map to friendly messages", () => {
   expect(holdErrorMessage("ACTIVE_HOLD_EXISTS", "x")).toBe(
-    "You already have a booking in progress. Finish it, or try again in 30 minutes.",
+    "This email or mobile number is already on another unpaid booking. Use the same email and mobile number as that booking to replace it, or try again in 30 minutes.",
   );
   expect(holdErrorMessage("SEATS_TAKEN", "x")).toBe("Some seats were just taken — please pick again");
   expect(holdErrorMessage("VALIDATION", "phone: Invalid Indian mobile number")).toBe(

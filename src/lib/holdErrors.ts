@@ -8,7 +8,7 @@ export function holdErrorMessage(code: string, serverMessage: string): string {
       if (/pass/i.test(serverMessage)) return `${serverMessage}. Change your passes and try again.`;
       return "Not enough seats are left for that many people. Try a smaller group.";
     case "ACTIVE_HOLD_EXISTS":
-      return "You already have a booking in progress. Finish it, or try again in 30 minutes.";
+      return "This email or mobile number is already on another unpaid booking. Use the same email and mobile number as that booking to replace it, or try again in 30 minutes.";
     case "SIGN_IN_REQUIRED":
       return "Please sign in again to book your seats.";
     case "RATE_LIMITED":

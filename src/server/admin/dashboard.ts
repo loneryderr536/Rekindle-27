@@ -35,7 +35,8 @@ export async function getDashboard(now: Date = new Date()): Promise<{
       amount_paise: number; seat_count: number; created_at: Date;
     }>(sql`
       SELECT id, public_code, name, status, amount_paise, seat_count, created_at
-        FROM bookings WHERE status <> 'expired'
+        FROM bookings
+       WHERE status <> 'expired' AND NOT (status = 'pending' AND hold_expires_at <= ${now})
        ORDER BY created_at DESC, id LIMIT 20`),
     // A "use" matches findDiscount: paid, comp or refund-due bookings, or a pending one whose hold is still live.
     db.execute<{ code: string; percent: number; active: boolean; max_uses: number | null; used: number }>(sql`

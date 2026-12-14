@@ -6,6 +6,7 @@ import { discountAmountPaise } from "@/lib/discount";
 import { AppError } from "@/lib/errors";
 import { normalizeIndianPhone } from "@/lib/phone";
 import { publicCode, randomToken } from "@/lib/random";
+import { releaseBookingIn } from "@/server/holds/releaseBooking";
 import { findDiscount } from "@/server/discounts/findDiscount";
 import { getDefaultTier } from "@/server/seats/defaultTier";
 
@@ -14,7 +15,9 @@ import { getDefaultTier } from "@/server/seats/defaultTier";
 export type CreateHoldInput = { name: string; email: string; phone: string; clientIp?: string;
   discountCode?: string; guestUserId?: string;
   /** Hold length; defaults to HOLD_MINUTES (manual UPI holds are longer). */
-  holdMinutes?: number } & (
+  holdMinutes?: number;
+  /** Manual UPI: a new attempt replaces this guest's earlier unpaid one instead of being refused. */
+  replaceUnpaidHold?: boolean } & (
     { seatIds: string[]; seatCount?: undefined; passes?: undefined }
     /** `passes` (counts summing to seatCount) picks seats per tier; without it, all from the default tier. */
     | { seatCount: number; seatIds?: undefined; passes?: { tierId: string; count: number }[] }
@@ -69,18 +72,23 @@ export async function createHold(input: CreateHoldInput, now: Date = new Date())
       for (const key of [phone, email].sort()) {
         await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${key}))`);
       }
-      const [active] = await tx
-        .select({ id: bookings.id })
+      const active = await tx
+        .select({ id: bookings.id, phone: bookings.phone, email: bookings.email, orderId: bookings.razorpayOrderId })
         .from(bookings)
         .where(and(
           eq(bookings.status, "pending"),
           gt(bookings.holdExpiresAt, now),
           or(eq(bookings.phone, phone), eq(bookings.email, email)),
-        ))
-        .limit(1);
-      if (active) {
+        ));
+      // Both the mobile number and the email must match to replace a hold: knowing just one of them must
+      // not let someone drop another guest's seats. If the guest did pay for the old booking, it can still
+      // take their UTR after being released (submitUpiPayment accepts expired bookings).
+      const replaceable = input.replaceUnpaidHold
+        && active.every((a) => a.phone === phone && a.email === email && !a.orderId);
+      if (active.length > 0 && !replaceable) {
         throw new AppError("ACTIVE_HOLD_EXISTS", "You already have an active seat hold", 409);
       }
+      for (const a of active) await releaseBookingIn(tx, a.id);
 
       const [booking] = await tx
         .insert(bookings)

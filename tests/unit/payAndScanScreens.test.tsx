@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
@@ -90,6 +90,40 @@ test("UPI: after the hold runs out the UTR can still be sent, but there is nothi
   panel(null);
   expect(screen.getByText(/seat hold has run out/)).toBeTruthy();
   expect(screen.queryByRole("button", { name: /release my seats/ })).toBeNull();
+});
+
+test("UPI: once the hold is over, the ways to pay are gone but the UTR form stays", () => {
+  panel(null);
+  expect(screen.queryByAltText(/UPI QR code/)).toBeNull();
+  expect(screen.queryByRole("link", { name: "GPay" })).toBeNull();
+  expect(screen.queryByText("Copy UPI ID")).toBeNull();
+  expect(screen.getByText(/Please don't pay now/)).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Start a new booking" }).getAttribute("href")).toBe("/register");
+  expect(screen.getByLabelText(/^UTR/)).toBeTruthy();
+});
+
+test("UPI: the hold ending while the page is open hides the QR and keeps the typed UTR", () => {
+  vi.useFakeTimers();
+  try {
+    panel(new Date(Date.now() + 2000).toISOString());
+    fireEvent.change(screen.getByLabelText(/^UTR/), { target: { value: "412356" } });
+    expect(screen.getByAltText(/UPI QR code/)).toBeTruthy();
+    expect(router.refresh).not.toHaveBeenCalled();
+    act(() => void vi.advanceTimersByTime(3000));
+    expect(screen.queryByAltText(/UPI QR code/)).toBeNull();
+    expect((screen.getByLabelText(/^UTR/) as HTMLInputElement).value).toBe("412356");
+    expect(router.refresh).toHaveBeenCalledTimes(1); // the text above the panel catches up
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("UPI: a phone whose clock is an hour fast can still pay during the hold", () => {
+  const serverNow = Date.now() - 3_600_000;
+  render(<UpiPayPanel accessToken="tok" publicCode="ABC123" amountPaise={80000} holdExpiresAt={new Date(serverNow + 600_000).toISOString()}
+    serverNow={new Date(serverNow).toISOString()} qrDataUrl="data:,amount" bankQrDataUrl="data:,bank" />);
+  expect(screen.getByAltText(/UPI QR code/)).toBeTruthy();
+  expect(screen.getByText(/Seats held for/)).toBeTruthy();
 });
 
 const decision = () => render(<PaymentDecision bookingId="b1" publicCode="ABC123" amount="₹800.00" utr="412356789012" />);

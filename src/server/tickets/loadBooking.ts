@@ -82,3 +82,10 @@ export async function getBookingByAccessToken(token: string): Promise<BookingWit
   if (!b) return null;
   return toBooking(b, await loadTickets(b.id));
 }
+
+/** Seats this booking holds right now; fewer than its seat count means a late UTR could not get them all back. */
+export async function countHeldSeats(bookingId: string): Promise<number> {
+  const { rows } = await db.execute<{ n: number }>(sql`
+    SELECT count(*)::int AS n FROM seats WHERE booking_id = ${bookingId} AND status = 'held'`);
+  return rows[0].n;
+}

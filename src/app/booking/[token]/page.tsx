@@ -10,11 +10,12 @@ import { TicketLandscape } from "@/components/TicketLandscape";
 import { TicketUnlockCelebration } from "@/components/TicketUnlockCelebration";
 import { BrandPage, PageIntro } from "@/components/landing/BrandPage";
 import { bookingStatusLabel } from "@/lib/bookingStatus";
+import { holdLapsed, verifyingSeatText } from "@/lib/bookingView";
 import { CONTACT, EVENT } from "@/lib/event";
 import { env } from "@/lib/env";
 import { formatInr } from "@/lib/money";
 import { BANK_QR, bankQrWithAmount, VERIFY_WITHIN_HOURS } from "@/lib/upi";
-import { getBookingByAccessToken } from "@/server/tickets/loadBooking";
+import { countHeldSeats, getBookingByAccessToken } from "@/server/tickets/loadBooking";
 import { ticketsVisible } from "@/server/tickets/visibility";
 import { postPaymentRedirect } from "./postPaymentRedirect";
 
@@ -45,10 +46,14 @@ export default async function BookingPage({
 
   const showTickets = ticketsVisible(b.status);
   const upi = env.PAYMENT_MODE === "upi";
+  const now = new Date();
+  // A lapsed UPI hold reads as expired at once, without waiting for the cleanup job.
+  const status = upi && holdLapsed(b, now) ? "expired" : b.status;
+  const seatsHeld = status === "verifying" ? await countHeldSeats(b.id) : 0;
   const hallLine = `${EVENT.venue} · ${EVENT.hall}`;
   // Manual UPI: an unpaid (or just-expired) booking is paid right here, by QR + UTR.
-  const payHere = upi && (b.status === "pending" || b.status === "expired");
-  const wide = payHere || showTickets || b.status === "verifying";
+  const payHere = upi && (status === "pending" || status === "expired");
+  const wide = payHere || showTickets || status === "verifying";
   const qrImage = (text: string) =>
     QRCode.toDataURL(text, { errorCorrectionLevel: "M", margin: 2, width: 464, color: { dark: "#0B1020", light: "#FFFFFF" } });
   const [amountQr, bankQr] = payHere
@@ -56,9 +61,9 @@ export default async function BookingPage({
     : ["", ""];
 
   return (
-    <BrandPage dark={showTickets || b.status === "verifying" ? "ticket" : undefined}>
-      {b.status === "pending" && !upi && <AutoRefresh ms={PENDING_REFRESH_MS} />}
-      {b.status === "verifying" && <AutoRefresh ms={VERIFYING_REFRESH_MS} />}
+    <BrandPage dark={showTickets || status === "verifying" ? "ticket" : undefined}>
+      {status === "pending" && !upi && <AutoRefresh ms={PENDING_REFRESH_MS} />}
+      {status === "verifying" && <AutoRefresh ms={VERIFYING_REFRESH_MS} />}
       {showTickets && <TicketUnlockCelebration publicCode={b.publicCode} />}
       {/* Phones: one narrow column. Desktop: wider, so the pay steps sit side by side and tickets go landscape. */}
       {/* Flex column so a confirmed booking can show its tickets first (order), right under the title. */}
@@ -77,18 +82,18 @@ export default async function BookingPage({
               showTickets ? "bg-marigold text-ink" : "bg-sand text-ink ring-1 ring-line"
             }`}
           >
-            {bookingStatusLabel(b.status)}
+            {bookingStatusLabel(status)}
           </span>
           <span className="text-muted">{b.name}</span>
           <span className="ml-auto font-semibold tabular-nums">{formatInr(b.amountPaise)}</span>
         </div>
 
-        {b.status === "pending" && upi && (
+        {status === "pending" && upi && (
           <p className="mt-4">
             Your seats are on hold. Pay by UPI below, then enter your UTR number so we can verify the payment.
           </p>
         )}
-        {b.status === "verifying" && (
+        {status === "verifying" && (
           <div className="mt-4 space-y-2" aria-live="polite">
             <p className="m-0">
               <strong>Thank you! We&apos;ve received your payment details.</strong> Our team checks every UPI payment
@@ -99,12 +104,12 @@ export default async function BookingPage({
               {b.paymentSubmittedAt && <> · submitted {dateTime.format(b.paymentSubmittedAt)}</>}
             </p>
             <p className="m-0 text-sm text-muted">
-              Your seats are reserved meanwhile. Keep this page bookmarked: it updates by itself, and we&apos;ll email
+              {verifyingSeatText(seatsHeld, b.seatCount)} Keep this page bookmarked: it updates by itself, and we&apos;ll email
               your tickets to {b.email} the moment the payment is confirmed.
             </p>
           </div>
         )}
-        {b.status === "rejected" && (
+        {status === "rejected" && (
           <div className="mt-4 space-y-2">
             <p className="m-0">
               <strong>We could not find this payment in our bank account</strong>, so no tickets were issued and the
@@ -120,24 +125,24 @@ export default async function BookingPage({
             </p>
           </div>
         )}
-        {b.status === "pending" && !upi && (
+        {status === "pending" && !upi && (
           <p className="mt-4" aria-live="polite">
             We&apos;re waiting for your bank to confirm the payment. This page updates on its own and your tickets
             appear here once it&apos;s confirmed.
           </p>
         )}
-        {b.status === "expired" && upi && (
+        {status === "expired" && upi && (
           <p className="mt-4">
             Your seat hold ran out. <strong>Already paid?</strong> Enter your UTR below and we&apos;ll verify it. Not paid
             yet? <Link href="/register" className="underline">Start a new booking</Link>.
           </p>
         )}
-        {b.status === "expired" && !upi && (
+        {status === "expired" && !upi && (
           <p className="mt-4">
             This booking expired before payment was completed. <Link href="/register" className="underline">Book again</Link>.
           </p>
         )}
-        {b.status === "cancelled" && (
+        {status === "cancelled" && (
           <p className="mt-4">
             This booking has been cancelled and its tickets are no longer valid.
             {b.refundAmountPaise ? (
@@ -148,9 +153,9 @@ export default async function BookingPage({
             ) : null}
           </p>
         )}
-        {(b.status === "refund_due" || b.status === "refunded") && (
+        {(status === "refund_due" || status === "refunded") && (
           <p className="mt-4">
-            {b.status === "refunded"
+            {status === "refunded"
               ? `Your payment of ${formatInr(b.refundAmountPaise ?? b.amountPaise)} has been refunded.`
               : b.paidAt
                 ? "This booking has been cancelled. Your payment will be refunded to your original payment method."
@@ -168,7 +173,7 @@ export default async function BookingPage({
         )}
         </div>
 
-        {(payHere || b.status === "verifying" || showTickets) && (
+        {(payHere || status === "verifying" || showTickets) && (
           <p className="o26-card mt-4 mb-0 px-6 py-4 text-sm">
             <strong>Save your booking code: <span className="font-mono tracking-widest">{b.publicCode}</span>.</strong>{" "}
             To open this page again, go to <Link href="/sign-in" className="font-semibold text-inherit underline">My bookings</Link> and enter
@@ -181,13 +186,14 @@ export default async function BookingPage({
             accessToken={b.accessToken}
             publicCode={b.publicCode}
             amountPaise={b.amountPaise}
-            holdExpiresAt={b.status === "pending" ? b.holdExpiresAt.toISOString() : null}
+            holdExpiresAt={status === "pending" ? b.holdExpiresAt.toISOString() : null}
+            serverNow={now.toISOString()}
             qrDataUrl={amountQr}
             bankQrDataUrl={bankQr}
           />
         )}
 
-        {b.status === "verifying" ? (
+        {status === "verifying" ? (
           <div className="relative mt-10">
             <div className="relative mb-2 text-center">
               <p className="m-0 text-sm text-[#E6E3DA]">A glimpse of your ticket</p>
@@ -219,7 +225,7 @@ export default async function BookingPage({
               </p>
             </div>
           </div>
-        ) : payHere || b.status === "rejected" ? null : showTickets ? (
+        ) : payHere || status === "rejected" ? null : showTickets ? (
           // The tickets are the point of this page once confirmed: shown first, details underneath.
           <div className="relative order-[-1] mt-8 mb-4">
             <div className="relative text-center">

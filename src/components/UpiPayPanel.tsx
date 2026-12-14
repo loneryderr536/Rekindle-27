@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { clearHoldToken } from "@/lib/activeHold";
@@ -22,6 +23,8 @@ type Props = {
   amountPaise: number;
   /** ISO time the seat hold ends; null when it already has (the guest may still have paid). */
   holdExpiresAt: string | null;
+  /** Server time when the page was made, so a phone with a wrong clock does not end the hold early. */
+  serverNow?: string;
   /** QR (data URL) of the bank's business QR with the total filled in. */
   qrDataUrl: string;
   /** The bank's QR exactly as issued, with no amount: the fallback if an app refuses the one above. */
@@ -32,10 +35,11 @@ type Props = {
  * Manual UPI checkout on the booking page: pay the organiser's account by UPI, then type the
  * 12-digit UTR so an admin can match it against the bank statement.
  */
-export function UpiPayPanel({ accessToken, publicCode, amountPaise, holdExpiresAt, qrDataUrl, bankQrDataUrl }: Props) {
+export function UpiPayPanel({ accessToken, publicCode, amountPaise, holdExpiresAt, serverNow, qrDataUrl, bankQrDataUrl }: Props) {
   const router = useRouter();
   const platform = useSyncExternalStore(noopSubscribe, readPlatform, () => "android" as const);
   const [now, setNow] = useState(() => Date.now());
+  const [clockOffset] = useState(() => (serverNow ? new Date(serverNow).getTime() - Date.now() : 0));
   /** The QR and the phone buttons carry the total, until the guest says their app refused it. */
   const [fillAmount, setFillAmount] = useState(true);
   const [copied, setCopied] = useState(false);
@@ -50,8 +54,13 @@ export function UpiPayPanel({ accessToken, publicCode, amountPaise, holdExpiresA
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
   }, [holdExpiresAt]);
-  const remaining = holdExpiresAt ? new Date(holdExpiresAt).getTime() - now : 0;
+  const remaining = holdExpiresAt ? new Date(holdExpiresAt).getTime() - (now + clockOffset) : 0;
   const expired = remaining <= 0;
+  // The hold ended while the page was open: reload the server's part, which still says the seats are held.
+  const endedHere = expired && holdExpiresAt !== null;
+  useEffect(() => {
+    if (endedHere) router.refresh();
+  }, [endedHere, router]);
 
   const phoneLink = upiPayLink({ amountPaise: fillAmount ? amountPaise : null, publicCode });
 
@@ -112,10 +121,21 @@ export function UpiPayPanel({ accessToken, publicCode, amountPaise, holdExpiresA
   return (
     <div className="mt-6 grid gap-6 lg:grid-cols-2 lg:items-start">
       {/* Step 1: pay. On desktop the two steps sit side by side. */}
+      {expired ? (
+        <div className="o26-card p-6 lg:p-8" role="status">
+          <h2 className="font-display m-0 text-xl font-semibold">Your seat hold has ended</h2>
+          <p className="mb-0 mt-3">
+            <strong>Please don&apos;t pay now.</strong> Already paid? Enter your UTR here and we&apos;ll verify it.
+          </p>
+          <p className="mb-0 mt-3">
+            Not paid yet? <Link href="/register" className="underline">Start a new booking</Link>
+          </p>
+        </div>
+      ) : (
       <div className="o26-card p-6 lg:p-8">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="font-display m-0 text-xl font-semibold">1 · Pay by UPI</h2>
-          {holdExpiresAt && !expired && (
+          {holdExpiresAt && (
             <span className="text-sm text-muted">
               Seats held for <span className="font-semibold tabular-nums text-flame">{formatCountdown(remaining)}</span>
             </span>
@@ -168,6 +188,7 @@ export function UpiPayPanel({ accessToken, publicCode, amountPaise, holdExpiresA
           </button>
         </div>
       </div>
+      )}
 
       {/* Step 2: tell us the UTR */}
       <form onSubmit={submit} className="o26-card space-y-4 p-6 lg:sticky lg:top-28 lg:p-8">

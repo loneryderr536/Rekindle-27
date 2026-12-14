@@ -8,6 +8,7 @@ import { scanTicket } from "@/server/scan/scanTicket";
 import {
   approveUpiPayment, countPaymentQueue, listPaymentQueue, listRecentDecisions, rejectUpiPayment, submitUpiPayment,
 } from "@/server/payments/upiManual";
+import { countHeldSeats } from "@/server/tickets/loadBooking";
 import { seedVenue } from "../helpers/db";
 import { guestN } from "../helpers/holds";
 
@@ -54,6 +55,7 @@ test("submit → verifying keeps seats held past the hold, cleanup leaves it alo
   expect((await bookingRow(h.bookingId)).status).toBe("verifying");
   expect(await countPaymentQueue()).toBe(1);
   expect((await listPaymentQueue())[0]).toMatchObject({ publicCode: h.publicCode, upiRef: "412345678901", seatsHeld: 2 });
+  expect(await countHeldSeats(h.bookingId)).toBe(2);
 });
 
 test("submit validates the UTR, refuses double submission and a UTR already used", async () => {
@@ -146,6 +148,7 @@ test("late submission with no seats left is still recorded; approve says NO_SEAT
   const r = await submitUpiPayment({ accessToken: late.accessToken, utr: "343434343434" }, new Date(t0.getTime() + 33 * MIN));
   expect(r.seatsSecured).toBe(false);
   expect((await bookingRow(late.bookingId)).status).toBe("verifying");
+  expect(await countHeldSeats(late.bookingId)).toBe(0);
   await expect(approveUpiPayment(late.bookingId, adminId, new Date(t0.getTime() + 34 * MIN)))
     .rejects.toMatchObject({ code: "NO_SEATS" });
   expect((await bookingRow(late.bookingId)).status).toBe("verifying");

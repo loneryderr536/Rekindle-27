@@ -2,7 +2,7 @@ const CODES = new Set([
   "ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN", "ETIMEDOUT", "ECONNRESET", "EPIPE", // the network
   "57P01", "57P02", "57P03", "53300", // Postgres is stopping, starting, or out of connections
 ]);
-const MESSAGES = /timeout exceeded when trying to connect|Connection terminated|Tenant or user not found/i;
+const MESSAGES = /timeout exceeded when trying to connect|Query read timeout|Connection terminated|Tenant or user not found/i;
 
 /** True when an error means the database cannot be reached, as opposed to a query it refused. */
 export function isDatabaseDown(e: unknown): boolean {

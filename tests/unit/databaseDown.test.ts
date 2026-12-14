@@ -11,7 +11,7 @@ test.each(["ECONNREFUSED", "ENOTFOUND", "ETIMEDOUT", "ECONNRESET", "57P01", "57P
     expect(isDatabaseDown(new Error("Failed query: select 1", { cause: coded(code) }))).toBe(true);
   });
 
-test.each(["timeout exceeded when trying to connect", "Connection terminated unexpectedly", "Connection terminated due to connection timeout", "Tenant or user not found"])(
+test.each(["timeout exceeded when trying to connect", "Connection terminated unexpectedly", "Connection terminated due to connection timeout", "Tenant or user not found", "Query read timeout"])(
   "the message %j means the database is down", (message) => {
     expect(isDatabaseDown(new Error("Failed query", { cause: new Error(message) }))).toBe(true);
   });

@@ -15,6 +15,9 @@ function getPool(): pg.Pool {
       connectionString: process.env.DATABASE_URL,
       max: Number(process.env.DB_POOL_MAX ?? 20),
       connectionTimeoutMillis: Number(process.env.DB_CONNECTION_TIMEOUT_MS ?? 5000),
+      // Timed by this process, not by a session setting (the pooler shares sessions). Without it, a database
+      // that freezes leaves guests on a blank, loading page instead of a clear message.
+      query_timeout: Number(process.env.DB_QUERY_TIMEOUT_MS ?? 15_000),
     });
   }
   return _pool;

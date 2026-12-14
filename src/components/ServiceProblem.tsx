@@ -4,7 +4,7 @@ import { CONTACT } from "@/lib/event";
 export function ServiceProblem({ onRetry }: { onRetry: () => void }) {
   return (
     <main className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center px-6 py-16">
-      <div className="o26-card space-y-5 p-6 sm:p-8" role="alert">
+      <div className="o26-card flex flex-col gap-4 p-6 sm:p-8" role="alert">
         <h1 className="font-display m-0 text-3xl font-semibold leading-tight">We can&apos;t load this page right now</h1>
         <p className="m-0">Please try again in a few minutes.</p>
         <p className="m-0">

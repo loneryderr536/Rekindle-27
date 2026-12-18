@@ -51,7 +51,7 @@ test("UPI: the QR and app buttons carry the total; after an app error both switc
   panel();
   const hrefs = () => ["GPay", "PhonePe", "Paytm", "Other UPI app"].map((name) => screen.getByRole("link", { name }).getAttribute("href"));
   const qr = () => screen.getByAltText(/UPI QR code/).getAttribute("src");
-  for (const h of hrefs()) expect(h).toMatch(/pa=91359801%40ubin&.*&am=800\.00&/);
+  for (const h of hrefs()) expect(h).toMatch(/pa=WL0508540A0040589%40unionbank&.*&am=800\.00&/);
   expect(qr()).toBe("data:,amount");
   await userEvent.click(screen.getByRole("button", { name: /App shows an error/ }));
   for (const h of hrefs()) expect(h).not.toMatch(/&am=/);

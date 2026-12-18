@@ -17,19 +17,20 @@ function fields(qr: string): Record<string, string> {
 test("the QR is the bank's business QR with only the amount and checksum changed", () => {
   const { "63": oldCrc, ...bank } = fields(BANK_QR);
   const { "63": crc, "54": amount, ...rest } = fields(bankQrWithAmount(60000));
-  expect(oldCrc).toBe("22f5");
+  expect(oldCrc).toBe("5434");
   expect(amount).toBe("600.00");
   expect(rest).toEqual(bank);
   expect(bank["26"]).toContain(UPI_PAYEE.vpa);
-  expect(bank["59"]).toBe(UPI_PAYEE.name);
+  expect(UPI_PAYEE.name.startsWith(bank["59"])).toBe(true);
+  expect(bank["59"]).toBe("CHRISTOS MARTHOMA YUVAJ");
   expect(bank["52"]).toBe(UPI_PAYEE.mcc);
-  expect(crc).toBe("0448");
+  expect(crc).toBe("757D");
 });
 
 test("the button link pays the business account, with or without the amount", () => {
-  expect(link).toBe("upi://pay?pa=91359801%40ubin&pn=CHRISTOS&mc=8351&am=600.00&cu=INR&tn=ONE26%20N2CF7G");
+  expect(link).toBe("upi://pay?pa=WL0508540A0040589%40unionbank&pn=CHRISTOS%20MARTHOMA%20YUVAJANA%20SAKHYAM&mc=8661&am=600.00&cu=INR&tn=ONE26%20N2CF7G");
   expect(upiPayLink({ amountPaise: null, publicCode: "N2CF7G" })).toBe(
-    "upi://pay?pa=91359801%40ubin&pn=CHRISTOS&mc=8351&cu=INR&tn=ONE26%20N2CF7G");
+    "upi://pay?pa=WL0508540A0040589%40unionbank&pn=CHRISTOS%20MARTHOMA%20YUVAJANA%20SAKHYAM&mc=8661&cu=INR&tn=ONE26%20N2CF7G");
 });
 
 test("Android app links are intents naming the app's package, so WhatsApp can't take them", () => {

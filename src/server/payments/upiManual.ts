@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { db } from "@/db/client";
+import { env } from "@/lib/env";
 import { AppError } from "@/lib/errors";
 import { normalizeUtr, isValidUtr } from "@/lib/upi";
 import { logAudit } from "@/server/admin/audit";
@@ -115,6 +116,7 @@ export async function submitUpiPayment(
            SET status = 'verifying', upi_ref = ${utr}, payment_submitted_at = ${now},
                hold_expires_at = ${until}, rejection_reason = NULL
          WHERE id = ${b.id}`);
+      await queueAdminNotice(tx, b.id);
       return { status: "verifying" as const, publicCode: b.public_code, seatsSecured };
     });
   } catch (e) {
@@ -126,6 +128,20 @@ export async function submitUpiPayment(
       );
     }
     throw e;
+  }
+}
+
+/**
+ * Queues the "payment to verify" email for staff, if ADMIN_NOTIFY_EMAIL is set. In a savepoint, so a
+ * failure here is only logged: the guest's payment is saved and is in the dashboard queue regardless.
+ */
+async function queueAdminNotice(tx: Tx, bookingId: string): Promise<void> {
+  if (!env.ADMIN_NOTIFY_EMAIL) return;
+  try {
+    await tx.transaction((sp) => sp.execute(sql`
+      INSERT INTO email_outbox (booking_id, kind, status) VALUES (${bookingId}, 'admin_payment_review', 'pending')`));
+  } catch (e) {
+    console.error("queueAdminNotice failed", e);
   }
 }
 

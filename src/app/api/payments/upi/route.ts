@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import { jsonError } from "@/lib/errors";
 import { kickBackup } from "@/server/backup/kickBackup";
+import { kickOutbox } from "@/server/email/kickOutbox";
 import { submitUpiPayment } from "@/server/payments/upiManual";
 import { readJson } from "@/server/scan/readJson";
 import { clientIp } from "@/server/security/clientIp";
@@ -31,6 +32,7 @@ export async function POST(req: Request): Promise<Response> {
     if (!perBooking.ok) return tooManyRequests(perBooking.retryAfter, TOO_MANY);
     const result = await submitUpiPayment(input);
     kickBackup();
+    kickOutbox();
     return Response.json(result);
   } catch (e) {
     return jsonError(e);

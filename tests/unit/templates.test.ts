@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { refundNoticeEmail, ticketCid, ticketsEmail } from "@/server/email/templates";
+import { adminPaymentEmail, refundNoticeEmail, ticketCid, ticketsEmail } from "@/server/email/templates";
 import type { BookingWithTickets } from "@/server/tickets/loadBooking";
 
 const TOKEN = "T".repeat(43);
@@ -51,4 +51,15 @@ test("ticketCid keeps plain labels and encodes anything a mail client could mang
   expect(ticketCid("G-A-1")).toBe("ticket-G-A-1");
   expect(ticketCid("Box 1/A")).toBe("ticket-Box_20_1_2f_A");
   expect(ticketCid("A_B")).not.toBe(ticketCid("A B"));
+});
+
+test("adminPaymentEmail lists what to check, escapes guest text and links to the Payments page", () => {
+  const { subject, html } = adminPaymentEmail(booking({
+    name: "<b>Eve</b>", status: "verifying", upiRef: "412356789012", paymentSubmittedAt: new Date("2026-12-19T06:00:00Z"),
+  }));
+  expect(subject).toBe("Payment to verify – ABC123 – ₹2,300.00");
+  for (const text of ["412356789012", "₹2,300.00", "&lt;b&gt;Eve&lt;/b&gt;", "asha@example.com", "+919876543210",
+    "1 × Gold, 1 × Silver", "19 Dec", "http://localhost:3000/admin/payments"]) expect(html).toContain(text);
+  expect(html).not.toContain("<b>Eve");
+  expect(html).not.toContain("acc_token_1");
 });

@@ -18,6 +18,7 @@ const IS_PROBLEM = sql`
         WHEN 'payment_rejected' THEN b.status = 'rejected'
         WHEN 'cancellation' THEN b.status = 'cancelled'
         WHEN 'refund_notice' THEN b.status IN ('refund_due', 'refunded')
+        WHEN 'admin_payment_review' THEN b.status = 'verifying'
         ELSE false
       END
   AND NOT EXISTS (

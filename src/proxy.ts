@@ -15,7 +15,9 @@ export async function proxy(request: NextRequest) {
   if (staffLogin) {
     if (pathname === staffLogin) return NextResponse.next();
     if (!request.cookies.has("admin_session")) {
-      return NextResponse.redirect(new URL(staffLogin, request.url));
+      // The link in the "payment to verify" email: come back to Payments after signing in.
+      const back = pathname === "/admin/payments" ? "?next=payments" : "";
+      return NextResponse.redirect(new URL(staffLogin + back, request.url));
     }
     return NextResponse.next();
   }

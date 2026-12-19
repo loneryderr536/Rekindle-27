@@ -1,7 +1,8 @@
 import { sql, type SQL } from "drizzle-orm";
 import { db } from "@/db/client";
+import { env } from "@/lib/env";
 import { getEmailSender } from "@/server/email/sender";
-import { cancellationEmail, paymentRejectedEmail, refundNoticeEmail, ticketCid, ticketsEmail } from "@/server/email/templates";
+import { adminPaymentEmail, cancellationEmail, paymentRejectedEmail, refundNoticeEmail, ticketCid, ticketsEmail } from "@/server/email/templates";
 import { loadBookingWithTickets } from "@/server/tickets/loadBooking";
 import { qrPng } from "@/server/tickets/qr";
 import { qrPayload } from "@/server/tickets/tokens";
@@ -15,16 +16,23 @@ const CLAIM_MINUTES = 5;
 /** The external scheduler gives up after about 30 seconds, so start nothing new after this. */
 const BUDGET_MS = 20_000;
 
-type Row = { id: string; booking_id: string; kind: "tickets" | "refund_notice" | "cancellation" | "payment_rejected"; attempts: number };
+type Kind = "tickets" | "refund_notice" | "cancellation" | "payment_rejected" | "admin_payment_review";
+type Row = { id: string; booking_id: string; kind: Kind; attempts: number };
 
 /** The email to send, or null if the booking changed and the email no longer applies. */
 async function buildMessage(row: Row) {
   const b = await loadBookingWithTickets(row.booking_id);
   if (!b) throw new Error(`Booking ${row.booking_id} not found`);
+  if (row.kind === "admin_payment_review") {
+    // Already approved or rejected, or the setting was removed: nothing left to tell staff.
+    if (b.status !== "verifying" || !env.ADMIN_NOTIFY_EMAIL) return null;
+    return { to: env.ADMIN_NOTIFY_EMAIL, ...adminPaymentEmail(b) };
+  }
   if (row.kind === "tickets" && b.status !== "paid" && b.status !== "comp") return null;
   if (row.kind === "refund_notice") return { to: b.email, ...refundNoticeEmail(b) };
   if (row.kind === "cancellation") return { to: b.email, ...cancellationEmail(b) };
   if (row.kind === "payment_rejected") return { to: b.email, ...paymentRejectedEmail(b) };
+  if (row.kind !== "tickets") throw new Error(`Unknown email kind ${String(row.kind)}`);
   const attachments = await Promise.all(
     b.tickets
       .filter((t) => t.token !== null)
@@ -80,7 +88,7 @@ export async function processOutbox(
     try {
       const message = await buildMessage(row);
       if (!message) {
-        await record(row, sql`status = 'failed', last_error = 'Booking is no longer confirmed'`);
+        await record(row, sql`status = 'failed', last_error = ${row.kind === "admin_payment_review" ? "No longer waiting for verification" : "Booking is no longer confirmed"}`);
         continue;
       }
       // One key per outbox row: a provider that supports it drops a repeat of an unrecorded success.

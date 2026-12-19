@@ -58,6 +58,7 @@ Two Supabase projects: **rekindle-dev** (localhost and Vercel previews) and **re
 
 - [ ] Resend sending domain added; SPF and DKIM show as **verified**.
 - [ ] `EMAIL_FROM` uses that domain. A test booking's email reached Gmail and an Outlook/Yahoo inbox (not spam).
+- [ ] `ADMIN_NOTIFY_EMAIL` is the staff address that gets an email for each payment to verify. Unset means off. Set it only after migration `0011` is applied and the release that reads it is live: older versions would send these rows to the guest as a tickets email.
 
 ## 6. Scheduled jobs
 

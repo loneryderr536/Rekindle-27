@@ -20,7 +20,7 @@ function age(from: Date | null, now: number): { text: string; overdue: boolean }
 }
 
 export default async function PaymentsPage() {
-  await requireAdminPage(["admin"]);
+  await requireAdminPage(["admin"], "/admin/login?next=payments");
   const [queue, recent] = await Promise.all([listPaymentQueue(), listRecentDecisions()]);
   // eslint-disable-next-line react-hooks/purity -- server component, rendered per request
   const now = Date.now();

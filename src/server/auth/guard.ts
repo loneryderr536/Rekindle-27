@@ -27,6 +27,6 @@ export async function requireAdminPage(roles: AdminRole[], loginPath = "/admin/l
   const jar = await cookies();
   const session = await getSession(jar.get(SESSION_COOKIE)?.value ?? "");
   if (!session) redirect(loginPath);
-  if (!roles.includes(session.role)) redirect(`${loginPath}?denied=1`);
+  if (!roles.includes(session.role)) redirect(`${loginPath}${loginPath.includes("?") ? "&" : "?"}denied=1`);
   return session;
 }

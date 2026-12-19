@@ -13,6 +13,7 @@ const KIND: Record<string, string> = {
   payment_rejected: "Payment not found",
   cancellation: "Booking cancelled",
   refund_notice: "Refund notice",
+  admin_payment_review: "Payment to verify (to staff)",
 };
 
 export default async function AdminEmailsPage() {

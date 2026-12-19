@@ -6,7 +6,12 @@ import { useState, type FormEvent } from "react";
  * Staff email + password sign-in. `portal` is the page it sits on: the admin dashboard sign-in sends
  * each account to its own tools, the gate scanner sign-in always opens the scanner.
  */
-export function AdminLoginForm({ denied, portal }: { denied: boolean; portal: "admin" | "scanner" }) {
+export function AdminLoginForm({ denied, portal, home = "/admin" }: {
+  denied: boolean;
+  portal: "admin" | "scanner";
+  /** Where an admin lands after signing in. */
+  home?: "/admin" | "/admin/payments";
+}) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(denied ? "Your account can't open that page." : null);
 
@@ -25,7 +30,7 @@ export function AdminLoginForm({ denied, portal }: { denied: boolean; portal: "a
         const { role } = (await res.json()) as { role: "admin" | "scanner" };
         // A full page load, not router.push: the sign-in page shares the /admin layout, and a client-side
         // move would keep its signed-out header instead of the admin nav.
-        window.location.assign(portal === "admin" && role === "admin" ? "/admin" : "/scan");
+        window.location.assign(portal === "admin" && role === "admin" ? home : "/scan");
         return;
       }
       setError(

@@ -81,3 +81,8 @@ test("scanner without a session redirects to the scanner sign-in, which itself p
   expect((await proxy(req("/scan/login"))).headers.get("location")).toBeNull();
   expect(createServerClient).not.toHaveBeenCalled();
 });
+
+test("the Payments link in the staff email comes back to Payments after sign-in", async () => {
+  const res = await proxy(req("/admin/payments"));
+  expect(res.headers.get("location")).toMatch(/\/admin\/login\?next=payments$/);
+});

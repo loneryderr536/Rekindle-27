@@ -6,7 +6,7 @@ import {
 export const seatStatus = pgEnum("seat_status", ["available", "held", "sold", "blocked"]);
 export const bookingStatus = pgEnum("booking_status", ["pending", "paid", "expired", "comp", "refund_due", "refunded", "cancelled", "verifying", "rejected"]);
 export const adminRole = pgEnum("admin_role", ["admin", "scanner"]);
-export const outboxKind = pgEnum("outbox_kind", ["tickets", "refund_notice", "cancellation", "payment_rejected"]);
+export const outboxKind = pgEnum("outbox_kind", ["tickets", "refund_notice", "cancellation", "payment_rejected", "admin_payment_review"]);
 export const outboxStatus = pgEnum("outbox_status", ["pending", "sent", "failed"]);
 
 // Every table has row level security on and no policies: Supabase exposes the public schema to anyone with

@@ -1,5 +1,6 @@
 import { env } from "@/lib/env";
 import { CONTACT } from "@/lib/event";
+import { formatIst } from "@/lib/istTime";
 import { formatInr } from "@/lib/money";
 import type { BookingWithTickets } from "@/server/tickets/loadBooking";
 
@@ -92,4 +93,37 @@ ${reason}
 Details: <a href="${escapeHtml(link)}">${escapeHtml(link)}</a></p>
 </body></html>`;
   return { subject: `Payment not received – ${b.publicCode}`, html };
+}
+
+/**
+ * To staff: a guest says they have paid, so the payment needs checking against the bank statement. The
+ * link only opens the sign-in protected Payments page; nothing can be approved from the email itself.
+ */
+export function adminPaymentEmail(b: BookingWithTickets): { subject: string; html: string } {
+  const link = `${env.APP_URL}/admin/payments`;
+  const counts = new Map<string, number>();
+  for (const t of b.tickets) counts.set(t.tierName, (counts.get(t.tierName) ?? 0) + 1);
+  const rows: [string, string][] = [
+    ["Transaction number (UTR)", b.upiRef ?? "Not given"],
+    ["Amount to look for", formatInr(b.amountPaise)],
+    ["Name", b.name],
+    ["Email", b.email],
+    ["Mobile", b.phone],
+    ["Passes", [...counts].map(([tier, n]) => `${n} × ${tier}`).join(", ") || String(b.seatCount)],
+    ["Booking", b.publicCode],
+    ...(b.paymentSubmittedAt ? [["Submitted", formatIst(b.paymentSubmittedAt)] as [string, string]] : []),
+  ];
+  const cells = rows
+    .map(([k, v]) => `<tr><td style="padding:4px 16px 4px 0;color:#555">${escapeHtml(k)}</td><td style="padding:4px 0"><strong>${escapeHtml(v)}</strong></td></tr>`)
+    .join("\n");
+  const html = `<!doctype html>
+<html><body style="font-family:sans-serif">
+<p>A guest says they have paid. Find this payment in the bank statement, then mark it received or not received.</p>
+<table style="border-collapse:collapse">
+${cells}
+</table>
+<p style="margin:24px 0"><a href="${escapeHtml(link)}" style="background:#0B1020;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none">Verify in the dashboard</a></p>
+<p>Not verified yet: the guest typed in the transaction number, so check the bank before approving.</p>
+</body></html>`;
+  return { subject: `Payment to verify – ${b.publicCode} – ${formatInr(b.amountPaise)}`, html };
 }

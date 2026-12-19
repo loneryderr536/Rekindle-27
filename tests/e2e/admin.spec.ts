@@ -43,3 +43,13 @@ test("scanner role cannot open /admin", async ({ browser, baseURL }) => {
 
   await ctx.close();
 });
+
+test("the link in the staff payment email opens Payments after signing in", async ({ page }) => {
+  await page.goto("/admin/payments");
+  await expect(page).toHaveURL(/\/admin\/login\?next=payments$/);
+  await page.getByLabel("Email").fill(ADMIN.email);
+  await page.getByLabel("Password").fill(ADMIN.password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/admin\/payments$/);
+  await expect(page.getByRole("heading", { name: "Payment verification" })).toBeVisible();
+});

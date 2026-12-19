@@ -24,6 +24,11 @@ const envSchema = z.object({
    */
   BACKUP_SHEET_URL: z.string().optional(),
   BACKUP_SHEET_SECRET: z.string().optional(),
+  /**
+   * Where to email staff each time a guest submits a payment to verify; off unless set. A plain string: a
+   * typo here must only stop these emails, never the whole site.
+   */
+  ADMIN_NOTIFY_EMAIL: z.string().optional(),
   TURNSTILE_SECRET: secret,
   NEXT_PUBLIC_TURNSTILE_SITE_KEY: secret,
   CRON_SECRET: secret,
